@@ -1038,6 +1038,24 @@
                 grid-template-columns: repeat(2, 1fr);
             }
         }
+        /* Enlace a cerice360.com: fondo blanco propio, se ve igual en tema claro u oscuro */
+        .cerice-link {
+            display: flex; align-items: center; justify-content: space-between; gap: 14px;
+            max-width: 520px; margin: 18px auto 6px; padding: 10px 18px; min-height: 60px;
+            border-radius: 16px; background: #fff; border: 2px solid #fff; text-decoration: none;
+            box-shadow: 0 10px 26px -12px rgba(255, 127, 0, .6); position: relative; z-index: 2;
+            transition: transform .15s, border-color .2s, box-shadow .2s;
+        }
+        .cerice-link:hover { transform: translateY(-2px); border-color: #e20b0d; box-shadow: 0 12px 28px -10px rgba(226, 11, 13, .55); }
+        .cerice-link:focus-visible { outline: 3px solid var(--accent-color); outline-offset: 3px; }
+        .cerice-link img { height: 40px; width: auto; flex: none; }
+        .cerice-link span { font-weight: 700; color: #0b4a22; font-size: .95rem; text-align: right; }
+        .cerice-link b { color: #e20b0d; }
+        .light-theme .cerice-link { border-color: #0b4a22; box-shadow: 0 8px 22px -12px rgba(11, 74, 34, .5); }
+        @media (max-width: 380px) {
+            .cerice-link { flex-direction: column; justify-content: center; gap: 4px; }
+            .cerice-link span { text-align: center; }
+        }
     </style>
 </head>
 
@@ -1095,6 +1113,12 @@
                 <p>Que tal? Soy Iudex, con i latina, por si no sabían, esta es mi web y mi espacio seguro, aqui pueden ver mis otras redes y cuanto falta para el próximo directo, mmm, pues, a parte de streamer por que me dio la gana, soy estudiante de ingeniería y hago mis propios programas, por ejemplo esta página hecha con codigo puro y mi propio sevidor web en casa.</p>
             </div>
         </div>
+
+        <!-- Enlace a CERICE 360 (logo actual) -->
+        <a class="cerice-link" href="https://cerice360.com" target="_blank" rel="noopener" aria-label="Visitar cerice360.com">
+            <img src="images/cerice360-horizontal.svg" alt="CERICE 360" width="116" height="40">
+            <span>Visitar <b>cerice360.com</b> &rarr;</span>
+        </a>
 
         <!-- Buttons Section -->
         <div class="buttons-section">
