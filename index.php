@@ -600,11 +600,15 @@
             box-shadow: 0 0 30px rgba(255, 127, 0, 0.2);
             z-index: 998;
             opacity: 0;
-            transition: opacity 0.3s ease;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
         }
 
         .video-section.visible {
             opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
         }
 
         .video-title {
@@ -999,6 +1003,8 @@
                 transform: none;
                 margin-bottom: 20px;
                 opacity: 1;
+                visibility: visible;
+                pointer-events: auto;
             }
 
             .floating-profile {
@@ -1099,7 +1105,7 @@
             <!-- El iframe se insertará dinámicamente aquí -->
         </div>
         <div class="video-description" id="videoDescription">Cargando recomendación...</div>
-        <a href="#" class="video-link" id="videoLink" target="_blank">Ver en YouTube</a>
+        <a href="#" class="video-link" id="videoLink" target="_blank" rel="noopener noreferrer">Ver en YouTube</a>
     </div>
 
     <div class="container">
@@ -1563,7 +1569,7 @@
             },
             {
                 type: 'youtube',
-                id: 'nhgEuhL0jxI&',
+                id: 'nhgEuhL0jxI',
                 title: 'Contenido especial',
                 description: 'Algo que te va a gustar'
             },
@@ -1595,17 +1601,24 @@
 
             videoDescription.textContent = randomVideo.description;
 
+            const iframe = document.createElement('iframe');
+            iframe.title = randomVideo.title;
+            iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
+            iframe.allowFullscreen = true;
+
             if (randomVideo.type === 'youtube') {
-                videoPlayer.innerHTML = `<iframe src="https://www.youtube.com/embed/${randomVideo.id}?autoplay=0&modestbranding=1&rel=0" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
-                videoLink.href = `https://youtu.be/${randomVideo.id}`;
+                iframe.src = `https://www.youtube.com/embed/${encodeURIComponent(randomVideo.id)}?autoplay=0&modestbranding=1&rel=0`;
+                videoLink.href = `https://youtu.be/${encodeURIComponent(randomVideo.id)}`;
                 videoLink.textContent = 'Ver en YouTube';
                 videoLink.className = 'video-link';
             } else {
-                videoPlayer.innerHTML = `<iframe src="https://www.tiktok.com/embed/v2/${randomVideo.id}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
-                videoLink.href = `https://www.tiktok.com/@i/video/${randomVideo.id}`;
+                iframe.src = `https://www.tiktok.com/embed/v2/${encodeURIComponent(randomVideo.id)}`;
+                videoLink.href = `https://www.tiktok.com/@i/video/${encodeURIComponent(randomVideo.id)}`;
                 videoLink.textContent = 'Ver en TikTok';
                 videoLink.className = 'video-link tiktok';
             }
+
+            videoPlayer.replaceChildren(iframe);
         }
 
         // Creadores recomendados
