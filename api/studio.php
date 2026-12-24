@@ -50,4 +50,5 @@ if (!guardar_foto($foto)) {
     error_log('iudex: no se pudo guardar en ' . archivo_de_datos());
     responder(500, ['error' => 'No se pudo guardar.']);
 }
+avisar_directo($foto['en_vivo']);
 responder(200, ['ok' => true, 'agenda' => agenda_para_studio()]);

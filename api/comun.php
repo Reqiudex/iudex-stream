@@ -10,6 +10,9 @@ const VIGENCIA_S = 180;
 const MAX_CUERPO = 262144;
 const MAX_PUESTOS = 10;
 const MAX_REGALOS = 60;
+/** Si el directo se corta y vuelve antes de esto, es el mismo: no se avisa otra vez. */
+const PAUSA_AVISO_S = 7200;
+const REINTENTO_AVISO_S = 60;
 
 /** Única fuente de la agenda: la usan la tabla de la página y el overlay «Agenda» de Studio. */
 function agenda_semanal(): array
@@ -152,4 +155,67 @@ function estado_publico(?int $ahora = null): array
         'ranking' => $v['ranking'] ?? null,
         'regalos' => $v['regalos'] ?? [],
     ];
+}
+
+/** El webhook del canal de Discord, o `null` si no está puesto o no es de Discord. */
+function webhook_discord(): ?string
+{
+    $url = trim((string) getenv('DISCORD_WEBHOOK'));
+    return preg_match('~^https://discord\.com/api/webhooks/\d+/[\w-]+$~D', $url) ? $url : null;
+}
+
+function enviar_a_discord(string $url, string $texto): bool
+{
+    $cuerpo = json_encode(['content' => $texto, 'allowed_mentions' => ['parse' => []]], JSON_UNESCAPED_UNICODE);
+    $r = @file_get_contents($url, false, stream_context_create(['http' => [
+        'method' => 'POST', 'header' => 'Content-Type: application/json', 'content' => $cuerpo,
+        'timeout' => 3, 'ignore_errors' => true, 'follow_location' => 0,
+    ]]));
+    return $r !== false && preg_match('/ 2\d\d/', $http_response_header[0] ?? '') === 1;
+}
+
+/**
+ * Avisa en Discord una sola vez por directo. Studio manda su foto a cada rato, así que se recuerda
+ * cuándo se vio por última vez el directo ya avisado. Devuelve si avisó ahora.
+ */
+function avisar_directo(bool $enVivo, ?int $ahora = null, ?callable $enviar = null): bool
+{
+    $url = webhook_discord();
+    if (!$enVivo || $url === null) {
+        return false;
+    }
+    $ahora ??= time();
+    $f = @fopen(dirname(archivo_de_datos()) . '/aviso.json', 'c+');
+    if ($f === false) {
+        return false;
+    }
+    try {
+        // Si otra petición está avisando, esta no espera ni repite.
+        if (!flock($f, LOCK_EX | LOCK_NB)) {
+            return false;
+        }
+        $v = json_decode((string) stream_get_contents($f), true);
+        $visto = (int) ($v['visto'] ?? 0);
+        $intento = (int) ($v['intento'] ?? 0);
+        $aviso = false;
+        if ($ahora - $visto < PAUSA_AVISO_S) {
+            $visto = $ahora;
+        } elseif ($ahora - $intento >= REINTENTO_AVISO_S) {
+            $intento = $ahora;
+            $hoy = agenda_semanal()[dia_de_hoy($ahora)];
+            $aviso = ($enviar ?? enviar_a_discord(...))($url, "🔴 **Iudex está en directo** · {$hoy['icono']} {$hoy['tema']}\n"
+                . 'Agenda y rankings: https://iudexweb.cerice360.com');
+            if ($aviso) {
+                $visto = $ahora;
+            } else {
+                error_log('iudex: Discord no aceptó el aviso del directo');
+            }
+        }
+        rewind($f);
+        ftruncate($f, 0);
+        fwrite($f, json_encode(['visto' => $visto, 'intento' => $intento]));
+        return $aviso;
+    } finally {
+        fclose($f);
+    }
 }
