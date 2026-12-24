@@ -10,6 +10,13 @@ require __DIR__ . '/api/comun.php';
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/png" href="images/Mikuiudex.png">
     <title>Iudex Web Oficial</title>
+    <meta name="description" content="Iudex (Reqiudex): streamer y desarrollador de Bolivia. Directos en TikTok, Twitch, Kick y YouTube, comunidad en Discord y WhatsApp, y el próximo directo.">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Iudex Web Oficial">
+    <meta property="og:description" content="Iudex (Reqiudex): streamer y desarrollador de Bolivia. Directos en TikTok, Twitch, Kick y YouTube, comunidad en Discord y WhatsApp, y el próximo directo.">
+    <meta property="og:locale" content="es_BO">
+    <meta name="twitter:card" content="summary">
+    <meta name="theme-color" content="#0b0b0f">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.1/font/bootstrap-icons.min.css" rel="stylesheet">
     <style>
         :root {
@@ -1283,35 +1290,35 @@ require __DIR__ . '/api/comun.php';
         <!-- Buttons Section -->
         <div class="buttons-section">
             <div class="buttons-grid">
-                <a href="https://www.twitch.tv/reqiudex" class="social-button" target="_blank">
+                <a href="https://www.twitch.tv/reqiudex" class="social-button" target="_blank" rel="noopener noreferrer">
                     <i class="bi bi-twitch"></i>
                     <span>Twitch</span>
                 </a>
-                <a href="https://kick.com/reqiudex" class="social-button" target="_blank">
+                <a href="https://kick.com/reqiudex" class="social-button" target="_blank" rel="noopener noreferrer">
                     <i class="bi bi-controller"></i>
                     <span>Kick</span>
                 </a>
-                <a href="https://www.youtube.com/channel/UC8AAKJc_2ZCkMQA9QwqXpig" class="social-button" target="_blank">
+                <a href="https://www.youtube.com/channel/UC8AAKJc_2ZCkMQA9QwqXpig" class="social-button" target="_blank" rel="noopener noreferrer">
                     <i class="bi bi-youtube"></i>
                     <span>YouTube</span>
                 </a>
-                <a href="https://discord.gg/xwCzNw7set" class="social-button" target="_blank">
+                <a href="https://discord.gg/xwCzNw7set" class="social-button" target="_blank" rel="noopener noreferrer">
                     <i class="bi bi-discord"></i>
                     <span>Discord</span>
                 </a>
-                <a href="https://chat.whatsapp.com/CnbgpXwskoTD0s612dJrvs" class="social-button" target="_blank">
+                <a href="https://chat.whatsapp.com/CnbgpXwskoTD0s612dJrvs" class="social-button" target="_blank" rel="noopener noreferrer">
                     <i class="bi bi-whatsapp"></i>
                     <span>WhatsApp</span>
                 </a>
-                <a href="https://x.com/ReqIudex" class="social-button" target="_blank">
+                <a href="https://x.com/ReqIudex" class="social-button" target="_blank" rel="noopener noreferrer">
                     <i class="bi bi-twitter-x"></i>
                     <span>Twitter</span>
                 </a>
-                <a href="https://tiktok.me/group/ZMHsuGnSEGA48-SkpbY/" class="social-button" target="_blank">
+                <a href="https://tiktok.me/group/ZMHsuGnSEGA48-SkpbY/" class="social-button" target="_blank" rel="noopener noreferrer">
                     <i class="bi bi-people-fill"></i>
                     <span>Grupo TikTok</span>
                 </a>
-                <a href="https://www.tiktok.com/@reqiudex" class="social-button" target="_blank">
+                <a href="https://www.tiktok.com/@reqiudex" class="social-button" target="_blank" rel="noopener noreferrer">
                     <i class="bi bi-tiktok"></i>
                     <span>TikTok</span>
                 </a>
@@ -1465,20 +1472,20 @@ require __DIR__ . '/api/comun.php';
 
             <div class="footer-section">
                 <h3>🤝 Colaboraciones</h3>
-                <a href="https://wa.me/59170314442?text=Hola%20Iudex,%20me%20gustaría%20colaborar%20contigo..." class="footer-btn" target="_blank">
+                <a href="https://wa.me/59178194737?text=Hola%20Iudex,%20me%20gustaría%20colaborar%20contigo..." class="footer-btn" target="_blank" rel="noopener noreferrer">
                     <i class="bi bi-briefcase"></i> Colaboraciones
                 </a>
-                <a href="https://wa.me/59170314442?text=Hola%20Iudex,%20tengo%20una%20sugerencia%20para%20ti..." class="footer-btn" target="_blank">
+                <a href="https://wa.me/59178194737?text=Hola%20Iudex,%20tengo%20una%20sugerencia%20para%20ti..." class="footer-btn" target="_blank" rel="noopener noreferrer">
                     <i class="bi bi-lightbulb"></i> Sugerencias
                 </a>
             </div>
 
             <div class="footer-section">
                 <h3>📞 Contacto</h3>
-                <a href="https://wa.me/78194737" class="footer-btn" target="_blank">
+                <a href="https://wa.me/59178194737" class="footer-btn" target="_blank" rel="noopener noreferrer">
                     <i class="bi bi-envelope"></i> Contacto Rápido
                 </a>
-                <a href="https://wa.me/78194737?text=Buenas%20tardes,%20necesito%20un%20servicio%20de%20desarrollo%20web" class="footer-btn" target="_blank">
+                <a href="https://wa.me/59178194737?text=Buenas%20tardes,%20necesito%20un%20servicio%20de%20desarrollo%20web" class="footer-btn" target="_blank" rel="noopener noreferrer">
                     <i class="bi bi-code-slash"></i> Desarrollador
                 </a>
             </div>
@@ -1828,7 +1835,7 @@ require __DIR__ . '/api/comun.php';
                     <img src="${creator.avatar}" alt="${creator.name}" class="creator-avatar">
                     <div class="creator-name">${creator.name}</div>
                     <div class="creator-handle">${creator.handle}</div>
-                    <a href="${creator.link}" class="creator-link" target="_blank">Seguir</a>
+                    <a href="${creator.link}" class="creator-link" target="_blank" rel="noopener noreferrer">Seguir</a>
                 `;
                 grid.appendChild(card);
             });
