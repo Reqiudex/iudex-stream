@@ -1,3 +1,7 @@
+<?php
+declare(strict_types=1);
+require __DIR__ . '/api/comun.php';
+?>
 <!DOCTYPE html>
 <html lang="es">
 
@@ -405,6 +409,156 @@
             background: rgba(255, 127, 0, 0.15) !important;
             color: var(--accent-color);
             font-weight: 600;
+        }
+
+        /* Comunidad */
+        .comunidad {
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: 20px;
+            backdrop-filter: blur(15px);
+            border: 2px solid var(--border-color);
+            box-shadow: 0 0 30px rgba(255, 127, 0, 0.2);
+            margin-bottom: 40px;
+        }
+
+        .comunidad[hidden],
+        .comunidad [hidden] {
+            display: none;
+        }
+
+        .comunidad ol,
+        .comunidad ul {
+            list-style: none;
+        }
+
+        .comunidad h3 {
+            font-size: 1.05rem;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .periodos {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        .periodos button {
+            min-height: 44px;
+            padding: 8px 18px;
+            border-radius: 999px;
+            border: 2px solid var(--border-color);
+            background: transparent;
+            color: var(--text-color);
+            font: inherit;
+            cursor: pointer;
+        }
+
+        .periodos button[aria-pressed="true"] {
+            background: var(--accent-color);
+            border-color: var(--accent-color);
+            color: #000;
+            font-weight: 700;
+        }
+
+        .periodos button:focus-visible {
+            outline: 3px solid var(--text-color);
+            outline-offset: 2px;
+        }
+
+        .rankings {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+            gap: 24px;
+        }
+
+        .puesto,
+        .regalo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 12px;
+            margin-bottom: 8px;
+            border-radius: 12px;
+            background: rgba(255, 127, 0, 0.08);
+            text-align: left;
+        }
+
+        .puesto-1 {
+            background: rgba(255, 127, 0, 0.25);
+            font-weight: 700;
+        }
+
+        .puesto-numero {
+            flex: 0 0 28px;
+            text-align: center;
+        }
+
+        .puesto-foto {
+            flex: 0 0 36px;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+
+        .regalo-foto {
+            flex: 0 0 44px;
+            width: 44px;
+            height: 44px;
+            object-fit: contain;
+        }
+
+        .sin-imagen {
+            display: grid;
+            place-items: center;
+            background: rgba(255, 127, 0, 0.3);
+            border-radius: 50%;
+            font-weight: 700;
+        }
+
+        .puesto-nombre {
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .puesto-valor,
+        .regalo-precio {
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .puesto-vacio {
+            padding: 16px;
+            text-align: center;
+            opacity: 0.8;
+        }
+
+        #rankings:not([hidden]) + #regalos {
+            margin-top: 30px;
+        }
+
+        .regalos {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+            gap: 8px 16px;
+        }
+
+        .regalo {
+            margin-bottom: 0;
+        }
+
+        .regalo-texto {
+            flex: 1;
+            min-width: 0;
+            display: grid;
+            overflow-wrap: anywhere;
         }
 
         /* Clock Section */
@@ -1173,34 +1327,12 @@
                     </tr>
                 </thead>
                 <tbody id="scheduleBody">
+                    <?php foreach (agenda_semanal() as $d): ?>
                     <tr>
-                        <td>Lunes</td>
-                        <td>🟫 Minecraft</td>
+                        <td><?= htmlspecialchars($d['dia']) ?></td>
+                        <td><?= htmlspecialchars($d['icono'] . ' ' . $d['tema']) ?></td>
                     </tr>
-                    <tr>
-                        <td>Martes</td>
-                        <td>🟦 Roblox</td>
-                    </tr>
-                    <tr>
-                        <td>Miércoles</td>
-                        <td>🎮 Juego a Elección del Público</td>
-                    </tr>
-                    <tr>
-                        <td>Jueves</td>
-                        <td>💻 Programando</td>
-                    </tr>
-                    <tr>
-                        <td>Viernes</td>
-                        <td>⚔️ Juego Competitivo</td>
-                    </tr>
-                    <tr>
-                        <td>Sábado</td>
-                        <td>🤝 Colaboración o Evento Live</td>
-                    </tr>
-                    <tr>
-                        <td>Domingo</td>
-                        <td>🤝 Watafak</td>
-                    </tr>
+                    <?php endforeach; ?>
                 </tbody>
             </table>
         </div>
@@ -1217,6 +1349,28 @@
                 <div class="countdown" id="countdown">--:--:--</div>
             </div>
         </div>
+
+        <!-- Comunidad: lo llena comunidad.js con lo que manda Iudex Studio -->
+        <section class="comunidad" id="comunidad" aria-label="Comunidad" hidden>
+            <div id="rankings">
+                <h2 class="schedule-title">🏆 Los que más apoyan</h2>
+                <div class="periodos" id="periodos" role="group" aria-label="Periodo del ranking"></div>
+                <div class="rankings">
+                    <div>
+                        <h3>❤️ Más likes</h3>
+                        <ol id="ranking-likes"></ol>
+                    </div>
+                    <div>
+                        <h3>🎁 Más regalos</h3>
+                        <ol id="ranking-diamantes"></ol>
+                    </div>
+                </div>
+            </div>
+            <div id="regalos">
+                <h2 class="schedule-title">✨ Qué hace cada regalo en el directo</h2>
+                <ul class="regalos" id="regalosLista"></ul>
+            </div>
+        </section>
 
         <!-- Recomendaciones Section -->
         <div class="recommendations-section">
@@ -1489,10 +1643,13 @@
             const countdownElement = document.getElementById('countdown');
 
             // Stream status logic
-            if (hours >= 21 && hours < 22) {
-                // EN VIVO (9 PM - 10 PM)
+            if (window.iudexEnVivo) {
+                // Lo dice Iudex Studio (comunidad.js), no la hora.
                 statusElement.innerHTML = '<span class="live-indicator"></span>🔴 EN VIVO';
-                countdownElement.textContent = 'Streaming ahora!';
+                countdownElement.textContent = '¡Streaming ahora!';
+            } else if (hours >= 21 && hours < 22) {
+                statusElement.innerHTML = '<span class="live-indicator"></span>Es la hora del directo';
+                countdownElement.textContent = '¡Ya casi!';
             } else if (hours >= 22 && hours < 24) {
                 // Posiblemente durmiendo (10 PM - 12 AM)
                 statusElement.innerHTML = '<span class="live-indicator"></span>Próximo directo a las 21:00';
@@ -1728,6 +1885,7 @@
             addGalleryItem(null, 'Momento #2', 'camera');
         }, 2000);
     </script>
+    <script src="comunidad.js" defer></script>
 </body>
 
 </html>
