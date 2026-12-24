@@ -21,5 +21,9 @@ RUN a2enmod headers \
  && a2enconf seguridad
 
 COPY . /var/www/html/
-RUN rm -f /var/www/html/Dockerfile && chown -R www-data:www-data /var/www/html
+RUN rm -rf /var/www/html/Dockerfile /var/www/html/pruebas && chown -R www-data:www-data /var/www/html
+
+# Lo que manda Iudex Studio (api/studio.php). Fuera de la carpeta pública; montar un volumen aquí
+# para que el ranking no se pierda en cada despliegue.
+RUN install -d -o www-data -g www-data -m 750 /var/lib/iudex
 EXPOSE 80
