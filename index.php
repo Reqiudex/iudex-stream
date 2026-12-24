@@ -1312,10 +1312,10 @@
 
             <div class="footer-section">
                 <h3>🤝 Colaboraciones</h3>
-                <a href="https://wa.me/59170314442?text=Hola%20Iudex,%20me%20gustaría%20colaborar%20contigo..." class="footer-btn" target="_blank" rel="noopener noreferrer">
+                <a href="https://wa.me/59178194737?text=Hola%20Iudex,%20me%20gustaría%20colaborar%20contigo..." class="footer-btn" target="_blank" rel="noopener noreferrer">
                     <i class="bi bi-briefcase"></i> Colaboraciones
                 </a>
-                <a href="https://wa.me/59170314442?text=Hola%20Iudex,%20tengo%20una%20sugerencia%20para%20ti..." class="footer-btn" target="_blank" rel="noopener noreferrer">
+                <a href="https://wa.me/59178194737?text=Hola%20Iudex,%20tengo%20una%20sugerencia%20para%20ti..." class="footer-btn" target="_blank" rel="noopener noreferrer">
                     <i class="bi bi-lightbulb"></i> Sugerencias
                 </a>
             </div>
