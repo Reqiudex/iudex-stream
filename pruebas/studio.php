@@ -27,6 +27,38 @@ revisar(estado_publico(1000 + VIGENCIA_S - 1)['en_vivo'] === true, 'en vivo mien
 $viejo = estado_publico(1000 + VIGENCIA_S);
 revisar(!$viejo['en_vivo'] && !$viejo['conectado'], 'sin noticias se apaga');
 
+// Aviso en Discord: uno por directo.
+$enviados = [];
+$discordAnda = true;
+$enviar = function (string $url, string $texto) use (&$enviados, &$discordAnda): bool {
+    $enviados[] = $texto;
+    return $discordAnda;
+};
+$t = strtotime('2026-12-29T01:00:00Z'); // Lunes 21:00 en Bolivia.
+putenv('DISCORD_WEBHOOK');
+revisar(!avisar_directo(true, $t, $enviar), 'sin webhook no avisa');
+foreach (['https://otro.sitio/api/webhooks/1/a', 'http://discord.com/api/webhooks/1/a', 'https://discord.com/api/webhooks/1/a@otro.sitio'] as $malo) {
+    putenv("DISCORD_WEBHOOK=$malo");
+    revisar(webhook_discord() === null, "no acepta $malo");
+}
+putenv('DISCORD_WEBHOOK=https://discord.com/api/webhooks/123/abc-DEF_9');
+revisar(!avisar_directo(false, $t, $enviar) && $enviados === [], 'sin directo no avisa');
+$discordAnda = false;
+revisar(!avisar_directo(true, $t, $enviar) && count($enviados) === 1, 'si Discord falla, no se da por avisado');
+avisar_directo(true, $t + 30, $enviar);
+revisar(count($enviados) === 1, 'no insiste antes de un minuto');
+$discordAnda = true;
+revisar(avisar_directo(true, $t + 60, $enviar) && str_contains($enviados[1], 'Minecraft'), 'reintenta y dice el tema del día');
+for ($i = 1; $i <= 300; $i++) {
+    avisar_directo(true, $t + 60 + $i * 60, $enviar);
+}
+revisar(count($enviados) === 2, 'cinco horas de directo, un solo aviso');
+$fin = $t + 60 + 300 * 60;
+avisar_directo(true, $fin + PAUSA_AVISO_S - 1, $enviar);
+revisar(count($enviados) === 2, 'un corte corto es el mismo directo');
+revisar(avisar_directo(true, $fin + 86400, $enviar) && count($enviados) === 3, 'al día siguiente avisa otra vez');
+putenv('DISCORD_WEBHOOK');
+
 // El servidor de verdad.
 $clave = 'clave-de-prueba-de-32-caracteres';
 function levantar(string $clave, int $puerto): mixed
