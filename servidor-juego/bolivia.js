@@ -74,9 +74,12 @@ function leerEstadoStudio(rutaArchivo, ahoraMs = Date.now(), vigenciaS = VIGENCI
             return { conectado: false, enVivo: false };
         }
         const v = res.valor;
-        const recibido = Number(v.recibido);
+        const recibido = (typeof v.recibido === 'number' && Number.isFinite(v.recibido))
+            ? Math.floor(v.recibido)
+            : 0;
         const ahoraSeg = Math.floor(ahoraMs / 1000);
-        const conectado = Number.isFinite(recibido) && recibido > 0 && (ahoraSeg - Math.floor(recibido)) < vigenciaS;
+        const edad = ahoraSeg - recibido;
+        const conectado = recibido > 0 && edad >= -60 && edad < vigenciaS;
         return {
             conectado,
             enVivo: conectado && v.en_vivo === true,

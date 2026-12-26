@@ -53,6 +53,21 @@ function archivo_de_datos(): string
     return rtrim($carpeta, '/') . '/studio.json';
 }
 
+function asegurar_carpeta(string $carpeta): bool
+{
+    return is_dir($carpeta) || @mkdir($carpeta, 0750, true) || is_dir($carpeta);
+}
+
+/** @param resource $fp */
+function sincronizar_archivo($fp): bool
+{
+    $ok = @fflush($fp);
+    if ($ok && function_exists('fsync')) {
+        @fsync($fp);
+    }
+    return $ok;
+}
+
 function texto_limpio(mixed $v, int $max): string
 {
     if (!is_string($v) || !mb_check_encoding($v, 'UTF-8')) {
@@ -140,8 +155,7 @@ function limpiar_foto(mixed $v): ?array
 function guardar_foto(array $foto, ?int $ahora = null): bool
 {
     $archivo = archivo_de_datos();
-    $carpeta = dirname($archivo);
-    if (!is_dir($carpeta) && !@mkdir($carpeta, 0750, true) && !is_dir($carpeta)) {
+    if (!asegurar_carpeta(dirname($archivo))) {
         return false;
     }
     $temporal = $archivo . '.' . bin2hex(random_bytes(6)) . '.tmp';
@@ -165,10 +179,7 @@ function guardar_foto(array $foto, ?int $ahora = null): bool
         $escrito += $n;
     }
     if ($ok) {
-        $ok = @fflush($fp);
-        if ($ok && function_exists('fsync')) {
-            @fsync($fp);
-        }
+        $ok = sincronizar_archivo($fp);
     }
     @fclose($fp);
     if (!$ok || !@rename($temporal, $archivo)) {
@@ -187,10 +198,12 @@ function estado_publico(?int $ahora = null): array
     if (!is_array($v)) {
         return ['conectado' => false, 'en_vivo' => false, 'ranking' => null, 'regalos' => []];
     }
-    $recibido = is_int($v['recibido'] ?? null) || (is_float($v['recibido'] ?? null) && is_finite($v['recibido']))
-        ? (int) $v['recibido']
+    $recibidoCrudo = $v['recibido'] ?? null;
+    $recibido = (is_int($recibidoCrudo) || (is_float($recibidoCrudo) && is_finite($recibidoCrudo) && $recibidoCrudo >= 0 && $recibidoCrudo <= 1e15))
+        ? (int) $recibidoCrudo
         : 0;
-    $conectado = $recibido > 0 && ($ahora - $recibido) < VIGENCIA_S;
+    $edad = $ahora - $recibido;
+    $conectado = $recibido > 0 && $edad >= -60 && $edad < VIGENCIA_S;
     return [
         'conectado' => $conectado,
         'en_vivo' => $conectado && ($v['en_vivo'] ?? false) === true,
@@ -209,11 +222,14 @@ function webhook_discord(): ?string
 function enviar_a_discord(string $url, string $texto): bool
 {
     $cuerpo = json_encode(['content' => $texto, 'allowed_mentions' => ['parse' => []]], JSON_UNESCAPED_UNICODE);
+    if ($cuerpo === false) {
+        return false;
+    }
     $r = @file_get_contents($url, false, stream_context_create(['http' => [
         'method' => 'POST', 'header' => 'Content-Type: application/json', 'content' => $cuerpo,
         'timeout' => 3, 'ignore_errors' => true, 'follow_location' => 0,
     ]]));
-    return $r !== false && preg_match('/ 2\d\d/', $http_response_header[0] ?? '') === 1;
+    return $r !== false && preg_match('/^HTTP\/\d+(?:\.\d+)? 2\d\d(?:\s|$)/', $http_response_header[0] ?? '') === 1;
 }
 
 /**
@@ -228,7 +244,7 @@ function avisar_directo(bool $enVivo, ?int $ahora = null, ?callable $enviar = nu
     }
     $ahora ??= time();
     $carpeta = dirname(archivo_de_datos());
-    if (!is_dir($carpeta) && !@mkdir($carpeta, 0750, true) && !is_dir($carpeta)) {
+    if (!asegurar_carpeta($carpeta)) {
         return false;
     }
     $f = @fopen($carpeta . '/aviso.json', 'c+');
@@ -247,9 +263,9 @@ function avisar_directo(bool $enVivo, ?int $ahora = null, ?callable $enviar = nu
         $visto = (int) ($v['visto'] ?? 0);
         $intento = (int) ($v['intento'] ?? 0);
         $aviso = false;
-        if ($visto > 0 && $ahora - $visto < PAUSA_AVISO_S) {
+        if ($visto > 0 && $visto <= $ahora + 300 && $ahora - $visto < PAUSA_AVISO_S) {
             $visto = $ahora;
-        } elseif ($ahora - $intento >= REINTENTO_AVISO_S) {
+        } elseif ($intento <= 0 || $ahora < $intento || $ahora - $intento >= REINTENTO_AVISO_S) {
             $intento = $ahora;
             $hoy = agenda_semanal()[dia_de_hoy($ahora)];
             $aviso = ($enviar ?? enviar_a_discord(...))($url, "🔴 **Iudex está en directo** · {$hoy['icono']} {$hoy['tema']}\n"
@@ -263,10 +279,7 @@ function avisar_directo(bool $enVivo, ?int $ahora = null, ?callable $enviar = nu
         rewind($f);
         ftruncate($f, 0);
         fwrite($f, json_encode(['visto' => $visto, 'intento' => $intento]));
-        fflush($f);
-        if (function_exists('fsync')) {
-            @fsync($f);
-        }
+        sincronizar_archivo($f);
         flock($f, LOCK_UN);
         return $aviso;
     } finally {

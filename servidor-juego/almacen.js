@@ -400,12 +400,14 @@ class AlmacenJuego {
                 jefes: enteroSeguro(c.stats?.jefes, 0, MAX_ENTERO_DATO, 0),
                 jefesDorados: enteroSeguro(c.stats?.jefesDorados, 0, MAX_ENTERO_DATO, 0),
                 curaciones: enteroSeguro(c.stats?.curaciones, 0, MAX_ENTERO_DATO, 0),
+                rescates: enteroSeguro(c.stats?.rescates, 0, MAX_ENTERO_DATO, 0),
                 killsEquipo: enteroSeguro(c.stats?.killsEquipo, 0, MAX_ENTERO_DATO, 0),
                 mejorCombo: enteroSeguro(c.stats?.mejorCombo, 0, MAX_ENTERO_DATO, 0),
                 destellos: enteroSeguro(c.stats?.destellos, 0, MAX_ENTERO_DATO, 0),
                 cofresDiarios: enteroSeguro(c.stats?.cofresDiarios, 0, MAX_ENTERO_DATO, 0),
                 esquives: enteroSeguro(c.stats?.esquives, 0, MAX_ENTERO_DATO, 0),
                 saludosEquipo: enteroSeguro(c.stats?.saludosEquipo, 0, MAX_ENTERO_DATO, 0),
+                metasEquipo: enteroSeguro(c.stats?.metasEquipo, 0, MAX_ENTERO_DATO, 0),
                 zonasVistas: Array.isArray(c.stats?.zonasVistas)
                     ? [...new Set(c.stats.zonasVistas.filter((z) => typeof z === 'string' && ZONAS_IDS_VALIDAS.has(z)))]
                     : [],
@@ -466,9 +468,12 @@ class AlmacenJuego {
                 const fd = fs.openSync(this.archivoLock, 'wx', 0o640);
                 try {
                     fs.writeFileSync(fd, `${tokenLock}\n`, 'utf8');
-                } finally {
-                    fs.closeSync(fd);
+                } catch (errEscritura) {
+                    try { fs.closeSync(fd); } catch { /* ignore */ }
+                    try { fs.unlinkSync(this.archivoLock); } catch { /* ignore */ }
+                    throw errEscritura;
                 }
+                fs.closeSync(fd);
                 this._lockTokenActual = tokenLock;
                 return true;
             } catch (err) {
@@ -742,12 +747,12 @@ class AlmacenJuego {
         let bonoRachaXp = 0;
         let aspectoRacha = null;
 
-        if (cuenta.semanal.semana !== semana) {
+        if (!cuenta.semanal.semana || cuenta.semanal.semana < semana) {
             cuenta.semanal = { semana, xp: 0 };
             this.marcarSucio();
         }
 
-        if (cuenta.racha.ultimoDia !== hoy) {
+        if (!cuenta.racha.ultimoDia || cuenta.racha.ultimoDia < hoy) {
             const ayer = diaAnterior(hoy);
             if (cuenta.racha.ultimoDia === ayer) {
                 cuenta.racha.actual += 1;
@@ -792,7 +797,7 @@ class AlmacenJuego {
             this.marcarSucio();
         }
 
-        if (cuenta.diario.dia !== hoy) {
+        if (!cuenta.diario.dia || cuenta.diario.dia < hoy) {
             cuenta.diario = diarioVacio(hoy);
             this.marcarSucio();
         }
@@ -867,12 +872,15 @@ class AlmacenJuego {
     vistaPublicaPerfil(cuenta, ahoraMs = Date.now()) {
         const hoy = claveDiaBolivia(ahoraMs);
         const semana = claveSemanaBolivia(ahoraMs);
+        const diarioEsHoy = cuenta.diario.dia === hoy;
+        const progresoHoy = diarioEsHoy ? cuenta.diario.progreso : null;
+        const reclamadasHoy = diarioEsHoy ? cuenta.diario.reclamadas : [];
         const misiones = misionesDelDia(hoy).map((m) => ({
             id: m.id,
             titulo: m.titulo,
             meta: m.meta,
-            actual: Math.min(m.meta, cuenta.diario.progreso[m.campo] || 0),
-            completada: cuenta.diario.reclamadas.includes(m.id),
+            actual: Math.min(m.meta, (progresoHoy && progresoHoy[m.campo]) || 0),
+            completada: reclamadasHoy.includes(m.id),
             xp: m.xp,
             chispas: m.chispas,
         }));
@@ -899,7 +907,7 @@ class AlmacenJuego {
             stats: {
                 ...cuenta.stats,
                 zonasVistas: [...(cuenta.stats.zonasVistas || [])],
-                zonasHoy: [...(cuenta.diario.zonasHoy || [])],
+                zonasHoy: diarioEsHoy ? [...(cuenta.diario.zonasHoy || [])] : [],
                 zonasExploradas: (cuenta.stats.zonasVistas || []).length,
             },
             logros: [...cuenta.logros],
@@ -907,7 +915,7 @@ class AlmacenJuego {
             siguienteRacha: siguienteRachaCuenta(cuenta),
             misiones,
             cofreDiario: {
-                reclamado: Boolean(cuenta.diario.cofreReclamado),
+                reclamado: diarioEsHoy && Boolean(cuenta.diario.cofreReclamado),
                 completadas,
                 total: misiones.length,
                 chispas: COFRE_DIARIO.chispas,

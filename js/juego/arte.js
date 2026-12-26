@@ -64,12 +64,34 @@
         [180, -1290, 2.5], [840, -1120, 1.9], [1290, -520, 2.3], [1280, 240, 2.1],
         [1140, 860, 2.4], [460, 1270, 1.8], [-290, 1290, 2.2], [-960, 1080, 2.0],
     ];
+    const BRASEROS_PLAZA = [
+        [-142, -142, '#2dd4c5'], [142, -142, '#ff8419'],
+        [-142, 142, '#a78bfa'], [142, 142, '#38bdf8'],
+    ];
+    const CHAKANA_PTS = [
+        [-22, -74], [22, -74], [22, -50], [50, -50], [50, -22], [74, -22],
+        [74, 22], [50, 22], [50, 50], [22, 50], [22, 74], [-22, 74],
+        [-22, 50], [-50, 50], [-50, 22], [-74, 22], [-74, -22], [-50, -22],
+        [-50, -50], [-22, -50],
+    ];
     const FOCOS_BIOMA = [
         [-500, -470, 'rgba(45, 212, 197, 0.14)', 'rgba(45, 212, 197, 0)'],
         [500, -470, 'rgba(255, 132, 25, 0.14)', 'rgba(255, 132, 25, 0)'],
         [-500, 470, 'rgba(167, 139, 250, 0.15)', 'rgba(167, 139, 250, 0)'],
         [500, 470, 'rgba(56, 189, 248, 0.15)', 'rgba(56, 189, 248, 0)'],
     ];
+    const HONGOS_BOSQUE = [
+        [-632, -372, 1], [-405, -605, 0.88], [-642, -552, 0.92], [-375, -412, 0.84], [-478, -328, 0.9],
+    ];
+    const MASCOTA_ESTELA = {
+        polilla: 'rgba(254, 240, 138, 0.6)',
+        cubo: 'rgba(94, 234, 212, 0.6)',
+        estrella: 'rgba(253, 224, 71, 0.65)',
+        gota: 'rgba(125, 211, 252, 0.62)',
+        fenix: 'rgba(251, 146, 60, 0.66)',
+        cometa: 'rgba(186, 230, 253, 0.68)',
+        buhito: 'rgba(196, 181, 253, 0.62)',
+    };
     const DASH_VACIO = [];
     const DASH_14_14 = [14, 14];
     const DASH_14_10 = [14, 10];
@@ -270,147 +292,257 @@
         dibujarPastillaTexto(
             ctx, x, y - 10, texto,
             '800 10.5px system-ui, -apple-system, sans-serif',
-            14, 17, 8, 'rgba(9, 13, 24, 0.56)', bordeCol, textoCol, 12, 1
+            14, 17, 8, 'rgba(9, 13, 24, 0.8)', bordeCol, textoCol, 12, 1
         );
     }
 
     function dibujarArbolBosque(ctx, x, y, r, t) {
-        const vaiven = Math.sin(t * 1.4 + x * 0.02) * 1.4;
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+        const vaiven = Math.sin(t * 1.4 + x * 0.02) * 1.6;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
         ctx.beginPath();
-        ellipseSeguro(ctx, x + 2, y + r * 0.55, r * 0.95, r * 0.42);
+        ellipseSeguro(ctx, x + 2, y + r * 0.62, r * 1.02, r * 0.44);
         ctx.fill();
 
+        // Tronco cálido anclado al suelo
+        ctx.fillStyle = '#5b3a29';
+        rectRedondeado(ctx, x - r * 0.18, y + r * 0.08, r * 0.36, r * 0.56, r * 0.12);
+        ctx.fill();
+        ctx.fillStyle = '#7c4f35';
+        rectRedondeado(ctx, x - r * 0.12, y + r * 0.12, r * 0.14, r * 0.44, r * 0.06);
+        ctx.fill();
+
+        // Copa frondosa en capas con follaje trilobulado
         ctx.fillStyle = '#0c4a46';
         ctx.beginPath();
-        arcSeguro(ctx, x, y, r);
+        arcSeguro(ctx, x - r * 0.36, y + r * 0.06, r * 0.62);
+        arcSeguro(ctx, x + r * 0.36, y + r * 0.06, r * 0.62);
+        arcSeguro(ctx, x, y - r * 0.14, r * 0.84);
         ctx.fill();
 
         ctx.fillStyle = '#157f73';
         ctx.beginPath();
-        arcSeguro(ctx, x - r * 0.16 + vaiven * 0.4, y - r * 0.14, r * 0.78);
+        arcSeguro(ctx, x - r * 0.3 + vaiven * 0.35, y - r * 0.06, r * 0.52);
+        arcSeguro(ctx, x + r * 0.24 + vaiven * 0.35, y - r * 0.04, r * 0.48);
+        arcSeguro(ctx, x - r * 0.08 + vaiven * 0.5, y - r * 0.24, r * 0.66);
         ctx.fill();
 
         ctx.fillStyle = '#2dd4c5';
         ctx.beginPath();
-        arcSeguro(ctx, x - r * 0.24 + vaiven, y - r * 0.28, r * 0.46);
+        arcSeguro(ctx, x - r * 0.2 + vaiven, y - r * 0.34, r * 0.42);
         ctx.fill();
 
-        ctx.fillStyle = 'rgba(167, 243, 208, 0.7)';
+        // Brillo de follaje y flor bioluminiscente
+        ctx.fillStyle = 'rgba(167, 243, 208, 0.78)';
         ctx.beginPath();
-        arcSeguro(ctx, x - r * 0.34 + vaiven, y - r * 0.38, r * 0.16);
+        arcSeguro(ctx, x - r * 0.32 + vaiven, y - r * 0.44, r * 0.15);
+        ctx.fill();
+
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        arcSeguro(ctx, x + r * 0.22 + vaiven * 0.6, y - r * 0.16, Math.max(2, r * 0.1));
         ctx.fill();
     }
 
     function dibujarRocaForja(ctx, x, y, r, t) {
-        const pulso = 0.55 + Math.sin(t * 3 + x * 0.05) * 0.25;
-        ctx.fillStyle = 'rgba(255, 132, 25, 0.12)';
+        const pulso = 0.58 + Math.sin(t * 3 + x * 0.05) * 0.26;
+        ctx.fillStyle = `rgba(255, 132, 25, ${(0.1 + pulso * 0.08).toFixed(2)})`;
         ctx.beginPath();
-        arcSeguro(ctx, x, y, r * 1.35);
+        ellipseSeguro(ctx, x, y + r * 0.2, r * 1.42, r * 0.98);
         ctx.fill();
 
+        // Cuerpo de basalto tallado
         ctx.fillStyle = '#261c24';
-        ctx.strokeStyle = '#523430';
+        ctx.strokeStyle = '#5c3932';
         ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.moveTo(x - r * 0.8, y + r * 0.3);
-        ctx.lineTo(x - r * 0.45, y - r * 0.72);
-        ctx.lineTo(x + r * 0.38, y - r * 0.6);
-        ctx.lineTo(x + r * 0.85, y + r * 0.2);
-        ctx.lineTo(x + r * 0.25, y + r * 0.72);
-        ctx.lineTo(x - r * 0.52, y + r * 0.65);
+        ctx.moveTo(x - r * 0.84, y + r * 0.32);
+        ctx.lineTo(x - r * 0.46, y - r * 0.76);
+        ctx.lineTo(x + r * 0.36, y - r * 0.62);
+        ctx.lineTo(x + r * 0.88, y + r * 0.22);
+        ctx.lineTo(x + r * 0.26, y + r * 0.74);
+        ctx.lineTo(x - r * 0.54, y + r * 0.66);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
 
-        ctx.strokeStyle = `rgba(255, 159, 67, ${pulso.toFixed(2)})`;
-        ctx.lineWidth = 2;
+        // Faceta superior iluminada para volumen 3D
+        ctx.fillStyle = 'rgba(120, 74, 66, 0.36)';
         ctx.beginPath();
-        ctx.moveTo(x - r * 0.26, y - r * 0.36);
+        ctx.moveTo(x - r * 0.76, y + r * 0.24);
+        ctx.lineTo(x - r * 0.44, y - r * 0.7);
+        ctx.lineTo(x + r * 0.3, y - r * 0.56);
+        ctx.lineTo(x - r * 0.06, y + r * 0.04);
+        ctx.closePath();
+        ctx.fill();
+
+        // Vetas incandescentes y brasa viva
+        ctx.strokeStyle = `rgba(255, 148, 56, ${pulso.toFixed(2)})`;
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x - r * 0.28, y - r * 0.38);
         ctx.lineTo(x + r * 0.04, y + r * 0.04);
-        ctx.lineTo(x + r * 0.34, y - r * 0.12);
+        ctx.lineTo(x + r * 0.38, y - r * 0.12);
         ctx.moveTo(x + r * 0.04, y + r * 0.04);
-        ctx.lineTo(x - r * 0.1, y + r * 0.38);
+        ctx.lineTo(x - r * 0.12, y + r * 0.4);
         ctx.stroke();
+
+        ctx.fillStyle = `rgba(254, 240, 138, ${pulso.toFixed(2)})`;
+        ctx.beginPath();
+        arcSeguro(ctx, x + r * 0.04, y + r * 0.04, Math.max(1.6, r * 0.12));
+        ctx.fill();
+
+        const asc = ((t * 14 + x) % 18);
+        ctx.fillStyle = `rgba(253, 224, 71, ${(0.72 * (1 - asc / 18)).toFixed(2)})`;
+        ctx.beginPath();
+        arcSeguro(ctx, x + Math.sin(t * 2.4 + y) * 4, y - r * 0.45 - asc, 1.8);
+        ctx.fill();
     }
 
     function dibujarPilarCima(ctx, x, y, r, t) {
         const brillo = 0.22 + Math.sin(t * 2.8 + y * 0.03) * 0.08;
+        const flota = Math.sin(t * 2.4 + x * 0.04) * 3;
         ctx.fillStyle = `rgba(167, 139, 250, ${brillo.toFixed(2)})`;
         ctx.beginPath();
-        ellipseSeguro(ctx, x, y + r * 0.32, r * 1.1, r * 0.55);
+        ellipseSeguro(ctx, x, y + r * 0.42, r * 1.18, r * 0.56);
         ctx.fill();
 
+        // Pedestal escalonado
+        ctx.fillStyle = '#2e1065';
+        ctx.strokeStyle = 'rgba(196, 181, 253, 0.55)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ellipseSeguro(ctx, x, y + r * 0.46, r * 0.68, r * 0.28);
+        ctx.fill();
+        ctx.stroke();
+
+        // Obelisco prismático
         ctx.fillStyle = '#4c1d95';
         ctx.strokeStyle = '#c4b5fd';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.moveTo(x, y - r * 1.15);
-        ctx.lineTo(x + r * 0.56, y - r * 0.12);
-        ctx.lineTo(x + r * 0.36, y + r * 0.55);
-        ctx.lineTo(x - r * 0.36, y + r * 0.55);
-        ctx.lineTo(x - r * 0.56, y - r * 0.12);
+        ctx.moveTo(x, y - r * 1.05);
+        ctx.lineTo(x + r * 0.54, y - r * 0.08);
+        ctx.lineTo(x + r * 0.34, y + r * 0.48);
+        ctx.lineTo(x - r * 0.34, y + r * 0.48);
+        ctx.lineTo(x - r * 0.54, y - r * 0.08);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = 'rgba(221, 214, 254, 0.42)';
+        ctx.fillStyle = 'rgba(221, 214, 254, 0.46)';
         ctx.beginPath();
-        ctx.moveTo(x, y - r * 1.05);
-        ctx.lineTo(x - r * 0.42, y - r * 0.12);
-        ctx.lineTo(x - r * 0.08, y + r * 0.42);
+        ctx.moveTo(x, y - r * 0.96);
+        ctx.lineTo(x - r * 0.42, y - r * 0.08);
+        ctx.lineTo(x - r * 0.06, y + r * 0.4);
         ctx.closePath();
         ctx.fill();
+
+        // Fragmento cristalino flotando sobre la punta
+        const fy = y - r * 1.48 + flota;
+        ctx.fillStyle = '#ede9fe';
+        ctx.strokeStyle = '#a78bfa';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(x, fy - 6.2);
+        ctx.lineTo(x + 4.4, fy);
+        ctx.lineTo(x, fy + 6.2);
+        ctx.lineTo(x - 4.4, fy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
     }
 
     function dibujarDetalleLago(ctx, x, y, esCuarzo, t) {
         if (esCuarzo) {
-            ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+            const onda = 21 + Math.sin(t * 2 + x * 0.03) * 2.2;
+            ctx.strokeStyle = 'rgba(186, 230, 253, 0.26)';
+            ctx.lineWidth = 1.1;
             ctx.beginPath();
-            ellipseSeguro(ctx, x, y + 6, 22, 11);
+            ellipseSeguro(ctx, x + 2, y + 8, onda, onda * 0.46);
+            ctx.stroke();
+
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.18)';
+            ctx.beginPath();
+            ellipseSeguro(ctx, x + 2, y + 7, 22, 10.5);
             ctx.fill();
 
-            ctx.fillStyle = '#0284c7';
+            // Tres agujas de cuarzo cristalino con facetas
+            ctx.fillStyle = '#0369a1';
             ctx.strokeStyle = '#bae6fd';
-            ctx.lineWidth = 1.3;
+            ctx.lineWidth = 1.2;
             ctx.beginPath();
-            ctx.moveTo(x - 10, y + 8);
-            ctx.lineTo(x - 4, y - 14);
-            ctx.lineTo(x + 4, y + 8);
+            ctx.moveTo(x - 13, y + 8);
+            ctx.lineTo(x - 10, y - 7);
+            ctx.lineTo(x - 4, y + 8);
             ctx.closePath();
             ctx.fill();
             ctx.stroke();
+
+            ctx.fillStyle = '#0284c7';
+            ctx.beginPath();
+            ctx.moveTo(x - 7, y + 9);
+            ctx.lineTo(x, y - 16);
+            ctx.lineTo(x + 7, y + 9);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = 'rgba(224, 242, 254, 0.58)';
+            ctx.beginPath();
+            ctx.moveTo(x - 5.5, y + 8);
+            ctx.lineTo(x, y - 14.5);
+            ctx.lineTo(x - 0.5, y + 8);
+            ctx.closePath();
+            ctx.fill();
 
             ctx.fillStyle = '#38bdf8';
             ctx.beginPath();
-            ctx.moveTo(x + 1, y + 9);
-            ctx.lineTo(x + 10, y - 9);
-            ctx.lineTo(x + 14, y + 9);
+            ctx.moveTo(x + 3, y + 9);
+            ctx.lineTo(x + 12, y - 9);
+            ctx.lineTo(x + 16, y + 9);
             ctx.closePath();
             ctx.fill();
             ctx.stroke();
+
+            // Destello cristalino en la punta mayor
+            ctx.fillStyle = '#ffffff';
+            dibujarEstrella(ctx, x, y - 15, 4, 3.8 + Math.sin(t * 4 + x) * 0.8, 1.2, t * 0.8);
+            ctx.fill();
         } else {
             const rot = Math.sin(t * 1.1 + x * 0.02) * 0.14;
             ctx.save();
             ctx.translate(x, y);
+            ctx.strokeStyle = 'rgba(186, 230, 253, 0.22)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            arcSeguro(ctx, 0, 0, 18.5 + Math.sin(t * 1.8 + y * 0.03) * 1.6);
+            ctx.stroke();
+
             ctx.rotate(rot);
-            ctx.fillStyle = 'rgba(16, 185, 129, 0.35)';
-            ctx.strokeStyle = 'rgba(110, 231, 183, 0.48)';
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.42)';
+            ctx.strokeStyle = 'rgba(110, 231, 183, 0.58)';
             ctx.lineWidth = 1.3;
             ctx.beginPath();
             ctx.moveTo(0, 0);
-            arcSeguro(ctx, 0, 0, 15, 0.35, Math.PI * 1.9);
+            arcSeguro(ctx, 0, 0, 15.5, 0.35, Math.PI * 1.9);
             ctx.closePath();
             ctx.fill();
             ctx.stroke();
 
+            // Flor de loto de 3 pétalos
+            ctx.fillStyle = '#f9a8d4';
+            ctx.beginPath();
+            ellipseSeguro(ctx, -6, -1, 4.2, 2.5, -0.4);
+            ellipseSeguro(ctx, 0, -1, 4.2, 2.5, 0.4);
+            ctx.fill();
             ctx.fillStyle = '#fbcfe8';
             ctx.beginPath();
-            arcSeguro(ctx, -3, -2, 3.6);
+            ellipseSeguro(ctx, -3, -3.5, 3.4, 4.4, 0);
             ctx.fill();
             ctx.fillStyle = '#fef08a';
             ctx.beginPath();
-            arcSeguro(ctx, -3, -2, 1.5);
+            arcSeguro(ctx, -3, -2, 1.7);
             ctx.fill();
             ctx.restore();
         }
@@ -420,10 +552,10 @@
         // Halo atmosférico suave alrededor de la isla flotante
         c.beginPath();
         arcSeguro(c, 0, 0, radMapa + 26);
-        c.fillStyle = enVivo ? 'rgba(251, 191, 36, 0.09)' : 'rgba(45, 212, 197, 0.08)';
+        c.fillStyle = enVivo ? 'rgba(251, 191, 36, 0.11)' : 'rgba(45, 212, 197, 0.09)';
         c.fill();
 
-        // Isla circular principal con sutil gradiente radial
+        // Isla circular principal con gradiente radial profundo
         c.beginPath();
         arcSeguro(c, 0, 0, radMapa);
         c.fillStyle = gradRadialCache(
@@ -432,8 +564,8 @@
             0, 0, 80,
             0, 0, radMapa,
             enVivo
-                ? [[0, '#211936'], [0.65, '#171329'], [1, '#110d1f']]
-                : [[0, '#16203a'], [0.65, '#10182d'], [1, '#0b1122']],
+                ? [[0, '#241b3d'], [0.65, '#17132a'], [1, '#100c1e']]
+                : [[0, '#182440'], [0.65, '#101930'], [1, '#0b1122']],
             enVivo ? '#181529' : '#11182c'
         );
         c.fill();
@@ -445,26 +577,26 @@
         c.clip();
 
         // Tinte base sutil por cuadrante
-        c.fillStyle = 'rgba(45, 212, 197, 0.045)';
+        c.fillStyle = 'rgba(45, 212, 197, 0.052)';
         c.fillRect(-radMapa, -radMapa, radMapa, radMapa);
-        c.fillStyle = 'rgba(255, 132, 25, 0.05)';
+        c.fillStyle = 'rgba(255, 132, 25, 0.056)';
         c.fillRect(0, -radMapa, radMapa, radMapa);
-        c.fillStyle = 'rgba(167, 139, 250, 0.05)';
+        c.fillStyle = 'rgba(167, 139, 250, 0.056)';
         c.fillRect(-radMapa, 0, radMapa, radMapa);
-        c.fillStyle = 'rgba(56, 189, 248, 0.05)';
+        c.fillStyle = 'rgba(56, 189, 248, 0.056)';
         c.fillRect(0, 0, radMapa, radMapa);
 
         // Resplandor orgánico en el corazón de cada bioma
         for (let i = 0; i < FOCOS_BIOMA.length; i++) {
             const [fx, fy, c0, c1] = FOCOS_BIOMA[i];
-            c.fillStyle = gradRadialCache(c, `bg:bio:${i}`, fx, fy, 20, fx, fy, 410, [[0, c0], [1, c1]], c0);
+            c.fillStyle = gradRadialCache(c, `bg:bio:${i}`, fx, fy, 20, fx, fy, 420, [[0, c0], [1, c1]], c0);
             c.beginPath();
-            arcSeguro(c, fx, fy, 410);
+            arcSeguro(c, fx, fy, 420);
             c.fill();
         }
 
         // Líneas divisorias discretas entre zonas
-        c.strokeStyle = 'rgba(255, 255, 255, 0.065)';
+        c.strokeStyle = 'rgba(255, 255, 255, 0.068)';
         c.lineWidth = 1.8;
         c.setLineDash(DASH_14_14);
         c.beginPath();
@@ -479,66 +611,190 @@
         c.stroke();
         c.setLineDash(DASH_VACIO);
 
-        // Senderos de losas luminosas que guían desde la Plaza hacia cada zona exterior
+        // Borde tallado de sillares de piedra alrededor de la isla para relieve escultórico
+        c.strokeStyle = enVivo ? 'rgba(251, 191, 36, 0.14)' : 'rgba(148, 163, 184, 0.14)';
+        c.lineWidth = 10;
+        c.beginPath();
+        arcSeguro(c, 0, 0, radMapa - 16);
+        c.stroke();
+
+        // Senderos de losas talladas con piedritas laterales que guían desde la Plaza hacia cada bioma
         for (const cam of CAMINOS_ZONAS) {
             const angCam = Math.atan2(cam.dy, cam.dx);
-            c.fillStyle = cam.col;
+            const perpX = -cam.dy;
+            const perpY = cam.dx;
             for (let k = 0; k < 5; k++) {
                 const dist = 296 + k * 56;
+                const sx = cam.dx * dist;
+                const sy = cam.dy * dist;
+                const rx = 15 - k * 0.8;
+                const ry = 9.5 - k * 0.5;
+                c.fillStyle = 'rgba(5, 8, 18, 0.34)';
                 c.beginPath();
-                ellipseSeguro(c, cam.dx * dist, cam.dy * dist, 14 - k * 0.8, 9 - k * 0.5, angCam);
+                ellipseSeguro(c, sx, sy + 2.6, rx, ry, angCam);
+                c.fill();
+                c.fillStyle = cam.col;
+                c.beginPath();
+                ellipseSeguro(c, sx, sy, rx, ry, angCam);
+                c.fill();
+                c.fillStyle = 'rgba(255, 255, 255, 0.16)';
+                c.beginPath();
+                ellipseSeguro(c, sx - cam.dy * 1.4, sy - 1.2, rx * 0.45, ry * 0.36, angCam);
+                c.fill();
+                // Piedritas luminosas discretas flanqueando las losas
+                const lado = k % 2 === 0 ? 1 : -1;
+                const off = 18 + (k % 3) * 2;
+                c.fillStyle = cam.col;
+                c.beginPath();
+                arcSeguro(c, sx + perpX * off * lado, sy + perpY * off * lado, 3.2);
+                c.fill();
+                c.fillStyle = 'rgba(255, 255, 255, 0.24)';
+                c.beginPath();
+                arcSeguro(c, sx - perpX * (off - 2) * lado, sy - perpY * (off - 2) * lado, 2);
                 c.fill();
             }
         }
 
-        // 1) Bosque Brisa (NO): anillos y emblema de hoja
-        c.strokeStyle = 'rgba(45, 212, 197, 0.25)';
+        // 1) Bosque Brisa (NO): claro de musgo orgánico, honguitos bioluminiscentes y espirales de viento
+        c.fillStyle = 'rgba(16, 185, 129, 0.08)';
+        c.beginPath();
+        ellipseSeguro(c, -560, -420, 94, 62, -0.35);
+        ellipseSeguro(c, -430, -525, 84, 54, 0.4);
+        c.fill();
+        c.strokeStyle = 'rgba(45, 212, 197, 0.26)';
         c.lineWidth = 2;
         c.beginPath();
-        arcSeguro(c, -500, -470, 185);
+        arcSeguro(c, -500, -470, 188);
         c.stroke();
-        c.fillStyle = 'rgba(52, 211, 153, 0.09)';
+        c.fillStyle = 'rgba(52, 211, 153, 0.1)';
         c.beginPath();
-        arcSeguro(c, -500, -470, 122);
+        arcSeguro(c, -500, -470, 126);
         c.fill();
-        c.strokeStyle = 'rgba(153, 246, 228, 0.2)';
+        c.strokeStyle = 'rgba(153, 246, 228, 0.22)';
         c.lineWidth = 1.5;
         c.setLineDash(DASH_10_10);
         c.beginPath();
-        arcSeguro(c, -500, -470, 148);
+        arcSeguro(c, -500, -470, 152);
         c.stroke();
         c.setLineDash(DASH_VACIO);
+        // Cintas suaves de brisa en el claro
+        c.strokeStyle = 'rgba(153, 246, 228, 0.22)';
+        c.lineWidth = 1.8;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(-645, -468);
+        c.quadraticCurveTo(-598, -486, -552, -468);
+        c.moveTo(-450, -396);
+        c.quadraticCurveTo(-408, -412, -372, -392);
+        c.stroke();
+        // Honguitos bioluminiscentes del bosque
+        for (const [hx, hy, hs] of HONGOS_BOSQUE) {
+            c.fillStyle = 'rgba(45, 212, 197, 0.16)';
+            c.beginPath();
+            arcSeguro(c, hx, hy, 12 * hs);
+            c.fill();
+            c.fillStyle = '#ccfbf1';
+            rectRedondeado(c, hx - 2.4 * hs, hy, 4.8 * hs, 6.2 * hs, 2 * hs);
+            c.fill();
+            c.fillStyle = '#14b8a6';
+            c.beginPath();
+            arcSeguro(c, hx, hy + 1, 7.6 * hs, Math.PI, 0);
+            c.closePath();
+            c.fill();
+            c.fillStyle = '#fef08a';
+            c.beginPath();
+            arcSeguro(c, hx - 2.6 * hs, hy - 2.2 * hs, 1.4 * hs);
+            arcSeguro(c, hx + 2.4 * hs, hy - 1.6 * hs, 1.2 * hs);
+            c.fill();
+        }
         c.save();
         c.translate(-500, -508);
-        c.fillStyle = 'rgba(52, 211, 153, 0.22)';
+        c.fillStyle = 'rgba(52, 211, 153, 0.28)';
         c.beginPath();
         ellipseSeguro(c, -9, 0, 12, 6, -0.55);
         ellipseSeguro(c, 9, 0, 12, 6, 0.55);
         c.fill();
         c.restore();
 
-        // 2) Forja Chispa (NE): hexágonos del santuario
+        // 2) Forja Chispa (NE): santuario hexagonal, vetas de magma ramificadas y emblema del yunque
         c.save();
         c.translate(500, -470);
-        c.fillStyle = 'rgba(255, 132, 25, 0.09)';
-        c.strokeStyle = 'rgba(251, 146, 60, 0.28)';
+        c.fillStyle = 'rgba(124, 45, 18, 0.12)';
+        trazarPoligono(c, 6, 210, Math.PI / 6);
+        c.fill();
+        c.strokeStyle = 'rgba(255, 132, 25, 0.22)';
+        c.lineWidth = 2.6;
+        c.lineCap = 'round';
+        for (let i = 0; i < 6; i++) {
+            const a = (i * Math.PI) / 3 + Math.PI / 6;
+            const mx = Math.cos(a) * 156;
+            const my = Math.sin(a) * 156;
+            c.beginPath();
+            c.moveTo(Math.cos(a) * 105, Math.sin(a) * 105);
+            c.lineTo(mx, my);
+            c.lineTo(Math.cos(a + 0.08) * 206, Math.sin(a + 0.08) * 206);
+            c.moveTo(mx, my);
+            c.lineTo(Math.cos(a - 0.16) * 192, Math.sin(a - 0.16) * 192);
+            c.stroke();
+        }
+        c.fillStyle = 'rgba(255, 132, 25, 0.11)';
+        c.strokeStyle = 'rgba(251, 146, 60, 0.34)';
         c.lineWidth = 2.2;
-        trazarPoligono(c, 6, 165, Math.PI / 6);
+        trazarPoligono(c, 6, 168, Math.PI / 6);
         c.fill();
         c.stroke();
-        c.strokeStyle = 'rgba(253, 224, 71, 0.2)';
-        c.lineWidth = 1.5;
-        trazarPoligono(c, 6, 102, 0);
+        c.strokeStyle = 'rgba(253, 224, 71, 0.28)';
+        c.lineWidth = 1.6;
+        trazarPoligono(c, 6, 104, 0);
         c.stroke();
+        // Emblema geométrico de forja (yunque sutil) bajo el núcleo
+        c.fillStyle = 'rgba(251, 146, 60, 0.18)';
+        c.beginPath();
+        c.moveTo(-24, -18);
+        c.lineTo(24, -18);
+        c.lineTo(15, -6);
+        c.lineTo(19, 8);
+        c.lineTo(-19, 8);
+        c.lineTo(-15, -6);
+        c.closePath();
+        c.fill();
         c.restore();
 
-        // 3) Cima Estelar (SO): círculo exterior y líneas de constelación
-        c.strokeStyle = 'rgba(167, 139, 250, 0.26)';
+        // 3) Cima Estelar (SO): observatorio astrolabio, lunas grabadas y engastes de constelación
+        c.fillStyle = 'rgba(91, 33, 182, 0.1)';
+        c.beginPath();
+        arcSeguro(c, -500, 470, 206);
+        c.fill();
+        c.strokeStyle = 'rgba(167, 139, 250, 0.3)';
         c.lineWidth = 2;
         c.beginPath();
-        arcSeguro(c, -500, 470, 174);
+        arcSeguro(c, -500, 470, 178);
         c.stroke();
-        c.strokeStyle = 'rgba(196, 181, 253, 0.34)';
+        c.strokeStyle = 'rgba(196, 181, 253, 0.2)';
+        c.lineWidth = 1.3;
+        c.beginPath();
+        arcSeguro(c, -500, 470, 112);
+        c.stroke();
+        c.strokeStyle = 'rgba(196, 181, 253, 0.24)';
+        c.lineWidth = 1.4;
+        for (let i = 0; i < 12; i++) {
+            const a = (i * Math.PI) / 6;
+            const rInt = i % 3 === 0 ? 158 : 166;
+            c.beginPath();
+            c.moveTo(-500 + Math.cos(a) * rInt, 470 + Math.sin(a) * rInt);
+            c.lineTo(-500 + Math.cos(a) * 178, 470 + Math.sin(a) * 178);
+            c.stroke();
+        }
+        // Media luna grabada en el sur del observatorio
+        c.fillStyle = 'rgba(221, 214, 254, 0.22)';
+        c.beginPath();
+        arcSeguro(c, -500, 566, 12);
+        c.fill();
+        c.fillStyle = '#121830';
+        c.beginPath();
+        arcSeguro(c, -495, 563, 10.5);
+        c.fill();
+        c.strokeStyle = 'rgba(196, 181, 253, 0.38)';
         c.lineWidth = 1.6;
         c.beginPath();
         for (let i = 0; i < ESTRELLAS_CIMA.length; i++) {
@@ -547,18 +803,52 @@
             else c.lineTo(sx, sy);
         }
         c.stroke();
+        c.fillStyle = 'rgba(167, 139, 250, 0.22)';
+        for (const [sx, sy] of ESTRELLAS_CIMA) {
+            c.beginPath();
+            arcSeguro(c, sx, sy, 9.5);
+            c.fill();
+        }
 
-        // 4) Lago Cuarzo (SE): laguna cristalina base
-        c.fillStyle = 'rgba(14, 165, 233, 0.08)';
+        // 4) Lago Cuarzo (SE): orilla cristalina en capas, espuma suave y cantos pulidos
+        c.fillStyle = 'rgba(14, 165, 233, 0.095)';
         c.beginPath();
-        ellipseSeguro(c, 500, 470, 186, 166, -0.15);
+        ellipseSeguro(c, 500, 470, 196, 174, -0.15);
         c.fill();
-        c.fillStyle = 'rgba(56, 189, 248, 0.09)';
+        c.strokeStyle = 'rgba(186, 230, 253, 0.26)';
+        c.lineWidth = 1.8;
+        c.stroke();
+        c.fillStyle = 'rgba(56, 189, 248, 0.12)';
         c.beginPath();
-        arcSeguro(c, 500, 470, 126);
+        ellipseSeguro(c, 504, 472, 146, 126, -0.12);
         c.fill();
+        c.fillStyle = 'rgba(14, 116, 144, 0.14)';
+        c.beginPath();
+        arcSeguro(c, 500, 470, 86);
+        c.fill();
+        // Arcos de espuma en la orilla cristalina
+        c.strokeStyle = 'rgba(224, 242, 254, 0.24)';
+        c.lineWidth = 1.6;
+        c.lineCap = 'round';
+        c.beginPath();
+        arcSeguro(c, 500, 470, 172, Math.PI * 0.92, Math.PI * 1.24);
+        c.stroke();
+        c.beginPath();
+        arcSeguro(c, 500, 470, 172, Math.PI * 1.88, Math.PI * 2.18);
+        c.stroke();
+        c.fillStyle = 'rgba(186, 230, 253, 0.2)';
+        for (const [px, py, pr] of [[425, 535, 8.5], [585, 415, 7.5], [555, 555, 9], [440, 405, 6.8], [620, 502, 6.4], [385, 478, 7.2]]) {
+            c.beginPath();
+            ellipseSeguro(c, px, py, pr, pr * 0.65, 0.3);
+            c.fill();
+            c.fillStyle = 'rgba(255, 255, 255, 0.18)';
+            c.beginPath();
+            arcSeguro(c, px - pr * 0.25, py - pr * 0.18, pr * 0.26);
+            c.fill();
+            c.fillStyle = 'rgba(186, 230, 253, 0.2)';
+        }
 
-        // Plaza Central (radio 260): fondo y anillos ceremoniales estáticos
+        // Plaza Central (radio 260): mosaico Chakana andina en relieve, flechas cardinales y bases de braseros
         c.beginPath();
         arcSeguro(c, 0, 0, 260);
         c.fillStyle = gradRadialCache(
@@ -567,30 +857,78 @@
             0, 0, 20,
             0, 0, 260,
             enVivo
-                ? [[0, 'rgba(251, 191, 36, 0.16)'], [0.7, 'rgba(251, 191, 36, 0.08)'], [1, 'rgba(251, 191, 36, 0.03)']]
-                : [[0, 'rgba(255, 132, 25, 0.12)'], [0.7, 'rgba(45, 212, 197, 0.06)'], [1, 'rgba(45, 212, 197, 0.02)']],
+                ? [[0, 'rgba(251, 191, 36, 0.18)'], [0.7, 'rgba(251, 191, 36, 0.09)'], [1, 'rgba(251, 191, 36, 0.03)']]
+                : [[0, 'rgba(255, 132, 25, 0.14)'], [0.7, 'rgba(45, 212, 197, 0.07)'], [1, 'rgba(45, 212, 197, 0.02)']],
             enVivo ? 'rgba(251, 191, 36, 0.09)' : 'rgba(255, 132, 25, 0.06)'
         );
         c.fill();
-        c.strokeStyle = enVivo ? 'rgba(251, 191, 36, 0.45)' : 'rgba(45, 212, 197, 0.34)';
-        c.lineWidth = 2.6;
+        c.strokeStyle = enVivo ? 'rgba(251, 191, 36, 0.48)' : 'rgba(45, 212, 197, 0.38)';
+        c.lineWidth = 2.8;
         c.stroke();
+
         c.beginPath();
         arcSeguro(c, 0, 0, 244);
-        c.strokeStyle = enVivo ? 'rgba(254, 240, 138, 0.18)' : 'rgba(255, 255, 255, 0.09)';
+        c.strokeStyle = enVivo ? 'rgba(254, 240, 138, 0.22)' : 'rgba(255, 255, 255, 0.11)';
         c.lineWidth = 1.2;
         c.setLineDash(DASH_12_10);
         c.stroke();
         c.setLineDash(DASH_VACIO);
+
+        // Cuatro rombos direccionales tallados en el anillo de la Plaza hacia cada bioma
+        const colsPlaza = ['rgba(45, 212, 197, 0.3)', 'rgba(255, 132, 25, 0.3)', 'rgba(167, 139, 250, 0.3)', 'rgba(56, 189, 248, 0.3)'];
+        for (let i = 0; i < CAMINOS_ZONAS.length; i++) {
+            const cam = CAMINOS_ZONAS[i];
+            const rx = cam.dx * 212;
+            const ry = cam.dy * 212;
+            c.fillStyle = enVivo ? 'rgba(253, 224, 71, 0.28)' : colsPlaza[i];
+            dibujarEstrella(c, rx, ry, 4, 10, 4.2, Math.atan2(cam.dy, cam.dx));
+            c.fill();
+        }
+
+        // Mosaico geométrico Chakana doble (identidad andina cálida en el corazón de la Plaza)
+        c.beginPath();
+        for (let i = 0; i < CHAKANA_PTS.length; i++) {
+            const [cx, cy] = CHAKANA_PTS[i];
+            if (i === 0) c.moveTo(cx, cy);
+            else c.lineTo(cx, cy);
+        }
+        c.closePath();
+        c.fillStyle = enVivo ? 'rgba(251, 191, 36, 0.085)' : 'rgba(45, 212, 197, 0.075)';
+        c.fill();
+        c.strokeStyle = enVivo ? 'rgba(253, 224, 71, 0.28)' : 'rgba(45, 212, 197, 0.24)';
+        c.lineWidth = 1.6;
+        c.stroke();
+
+        // Marco escalonado interior de la Chakana
+        c.strokeStyle = enVivo ? 'rgba(254, 240, 138, 0.22)' : 'rgba(255, 132, 25, 0.2)';
+        c.lineWidth = 1.2;
+        c.strokeRect(-26, -26, 52, 52);
+
         c.beginPath();
         arcSeguro(c, 0, 0, 118);
-        c.strokeStyle = enVivo ? 'rgba(251, 191, 36, 0.22)' : 'rgba(255, 132, 25, 0.16)';
+        c.strokeStyle = enVivo ? 'rgba(251, 191, 36, 0.24)' : 'rgba(255, 132, 25, 0.18)';
         c.lineWidth = 1.5;
         c.stroke();
 
+        // Bases de piedra tallada de los 4 braseros de la Plaza
+        for (const [bx, by] of BRASEROS_PLAZA) {
+            c.fillStyle = 'rgba(15, 23, 42, 0.78)';
+            c.strokeStyle = 'rgba(203, 213, 225, 0.34)';
+            c.lineWidth = 1.5;
+            c.beginPath();
+            arcSeguro(c, bx, by, 11.5);
+            c.fill();
+            c.stroke();
+            c.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+            c.lineWidth = 1;
+            c.beginPath();
+            arcSeguro(c, bx, by, 7.6);
+            c.stroke();
+        }
+
         c.restore();
 
-        // Borde tallado brillante de la isla
+        // Borde tallado brillante de la isla con marcas cardinales
         c.beginPath();
         arcSeguro(c, 0, 0, radMapa);
         c.strokeStyle = enVivo ? '#fbbf24' : '#2dd4c5';
@@ -598,9 +936,15 @@
         c.stroke();
         c.beginPath();
         arcSeguro(c, 0, 0, radMapa - 8);
-        c.strokeStyle = enVivo ? 'rgba(254, 240, 138, 0.25)' : 'rgba(153, 246, 228, 0.2)';
+        c.strokeStyle = enVivo ? 'rgba(254, 240, 138, 0.28)' : 'rgba(153, 246, 228, 0.22)';
         c.lineWidth = 1.5;
         c.stroke();
+        c.fillStyle = enVivo ? '#fef08a' : '#99f6e4';
+        for (let i = 0; i < 8; i++) {
+            const a = (i * Math.PI) / 4;
+            dibujarEstrella(c, Math.cos(a) * radMapa, Math.sin(a) * radMapa, 4, i % 2 === 0 ? 9 : 6, i % 2 === 0 ? 3.5 : 2.5, a);
+            c.fill();
+        }
     }
 
     function obtenerCacheTerreno(radMapa, enVivo) {
@@ -661,14 +1005,20 @@
         ctx.scale(esc, esc);
         ctx.translate(-camX, -camY);
 
-        // Estrellas suaves fuera de la isla
-        for (const [sx, sy, sr] of ESTRELLAS_VACIO) {
+        // Estrellas titilantes fuera de la isla
+        for (let i = 0; i < ESTRELLAS_VACIO.length; i++) {
+            const [sx, sy, sr] = ESTRELLAS_VACIO[i];
             if (!enVista(sx, sy, 20)) continue;
-            const a = 0.32 + Math.sin(tiempo * 2.2 + sx * 0.01) * 0.22;
+            const a = 0.32 + Math.sin(tiempo * 2.2 + sx * 0.01) * 0.24;
             ctx.fillStyle = enVivo ? `rgba(254, 240, 138, ${a.toFixed(2)})` : `rgba(186, 230, 253, ${a.toFixed(2)})`;
-            ctx.beginPath();
-            arcSeguro(ctx, sx, sy, sr);
-            ctx.fill();
+            if (i % 2 === 0) {
+                dibujarEstrella(ctx, sx, sy, 4, sr * 2.1, sr * 0.72, tiempo * 0.35 + i);
+                ctx.fill();
+            } else {
+                ctx.beginPath();
+                arcSeguro(ctx, sx, sy, sr);
+                ctx.fill();
+            }
         }
 
         // Terreno estático desde textura en caché (1 blit en lugar de 6 gradientes + clip circular por cuadro)
@@ -716,47 +1066,67 @@
         }
         ctx.stroke();
 
-        // 1) Bosque Brisa (NO): arboleda con vaivén y luciérnagas
+        // 1) Bosque Brisa (NO): arboleda con vaivén y luciérnagas con halo doble
         if (enVista(-500, -470, 440)) {
             for (const [ax, ay, ar] of ARBOLES_BOSQUE) {
                 if (enVista(ax, ay, ar + 14)) dibujarArbolBosque(ctx, ax, ay, ar, tiempo);
             }
-            ctx.fillStyle = 'rgba(254, 240, 138, 0.52)';
             for (let i = 0; i < 4; i++) {
                 const a = tiempo * 0.55 + i * 1.57;
                 const fx = -500 + Math.cos(a) * (92 + (i % 2) * 34);
                 const fy = -470 + Math.sin(a * 1.3) * 86;
+                const brL = 0.22 + Math.sin(tiempo * 3.8 + i * 1.9) * 0.1;
+                ctx.fillStyle = `rgba(254, 240, 138, ${brL.toFixed(2)})`;
                 ctx.beginPath();
-                arcSeguro(ctx, fx, fy, 2.4);
+                arcSeguro(ctx, fx, fy, 6.4);
+                ctx.fill();
+                ctx.fillStyle = 'rgba(254, 249, 195, 0.85)';
+                ctx.beginPath();
+                arcSeguro(ctx, fx, fy, 2.2);
                 ctx.fill();
             }
         }
 
-        // 2) Forja Chispa (NE): chispa giratoria y rocas volcánicas
+        // 2) Forja Chispa (NE): chispa giratoria candente, anillo de calor y rocas volcánicas
         if (enVista(500, -470, 440)) {
-            ctx.fillStyle = 'rgba(255, 132, 25, 0.22)';
-            dibujarEstrella(ctx, 500, -504, 4, 18, 7, tiempo * 0.25);
+            ctx.strokeStyle = 'rgba(251, 146, 60, 0.22)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            arcSeguro(ctx, 500, -504, 22 + Math.sin(tiempo * 3.2) * 3.5);
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(255, 132, 25, 0.28)';
+            dibujarEstrella(ctx, 500, -504, 4, 19, 7.5, tiempo * 0.25);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(254, 240, 138, 0.52)';
+            dibujarEstrella(ctx, 500, -504, 4, 9.5, 3.6, -tiempo * 0.6);
             ctx.fill();
             for (const [rx, ry, rr] of ROCAS_FORJA) {
                 if (enVista(rx, ry, rr + 14)) dibujarRocaForja(ctx, rx, ry, rr, tiempo);
             }
         }
 
-        // 3) Cima Estelar (SO): anillo giratorio, estrellas titilantes y obeliscos
+        // 3) Cima Estelar (SO): doble anillo astrolabio contrarrotatorio, estrellas titilantes y obeliscos
         if (enVista(-500, 470, 440)) {
             ctx.save();
             ctx.translate(-500, 470);
             ctx.rotate(tiempo * 0.08);
-            ctx.strokeStyle = 'rgba(221, 214, 254, 0.2)';
+            ctx.strokeStyle = 'rgba(221, 214, 254, 0.22)';
             ctx.lineWidth = 1.4;
             ctx.setLineDash(DASH_8_12);
             ctx.beginPath();
             arcSeguro(ctx, 0, 0, 132);
             ctx.stroke();
+            ctx.rotate(-tiempo * 0.22);
+            ctx.strokeStyle = 'rgba(167, 139, 250, 0.26)';
+            ctx.lineWidth = 1.2;
+            ctx.setLineDash(DASH_6_12);
+            ctx.beginPath();
+            arcSeguro(ctx, 0, 0, 86);
+            ctx.stroke();
             ctx.setLineDash(DASH_VACIO);
             ctx.restore();
 
-            ctx.fillStyle = 'rgba(237, 233, 254, 0.62)';
+            ctx.fillStyle = 'rgba(237, 233, 254, 0.68)';
             for (let i = 0; i < ESTRELLAS_CIMA.length; i++) {
                 const [sx, sy, sr] = ESTRELLAS_CIMA[i];
                 const titila = sr + Math.sin(tiempo * 3.2 + i * 1.4) * 1.1;
@@ -769,9 +1139,9 @@
             }
         }
 
-        // 4) Lago Cuarzo (SE): ondas animadas, brillos, nenúfares y cuarzos
+        // 4) Lago Cuarzo (SE): ondas animadas, brillos en cruz, nenúfares y cuarzos
         if (enVista(500, 470, 440)) {
-            ctx.strokeStyle = 'rgba(125, 211, 252, 0.25)';
+            ctx.strokeStyle = 'rgba(125, 211, 252, 0.26)';
             ctx.lineWidth = 1.8;
             for (let k = 0; k < 3; k++) {
                 const rOnda = 58 + k * 48 + Math.sin(tiempo * 1.6 + k * 1.3) * 5;
@@ -780,7 +1150,7 @@
                 ctx.stroke();
             }
 
-            ctx.strokeStyle = 'rgba(224, 242, 254, 0.22)';
+            ctx.strokeStyle = 'rgba(224, 242, 254, 0.26)';
             ctx.lineWidth = 2;
             ctx.lineCap = 'round';
             const destX = Math.sin(tiempo * 1.2) * 8;
@@ -790,6 +1160,12 @@
             ctx.moveTo(518 - destX, 502);
             ctx.lineTo(548 - destX, 502);
             ctx.stroke();
+
+            ctx.fillStyle = 'rgba(224, 242, 254, 0.66)';
+            dibujarEstrella(ctx, 468 + destX, 462, 4, 4.6 + Math.sin(tiempo * 3.5) * 1, 1.3, 0);
+            ctx.fill();
+            dibujarEstrella(ctx, 534 - destX, 446, 4, 3.8 + Math.cos(tiempo * 3.1) * 0.8, 1.1, 0);
+            ctx.fill();
 
             for (const [lx, ly, tipoL] of DETALLES_LAGO) {
                 if (enVista(lx, ly, 30)) dibujarDetalleLago(ctx, lx, ly, tipoL === 1, tiempo);
@@ -816,23 +1192,54 @@
             ctx.fillText('LAGO CUARZO · +IMÁN / +CURA', 500, 480);
         }
 
-        // Plaza Central: estrella giratoria, núcleo pulsante y señales nítidas
+        // Plaza Central: estrella giratoria, núcleo pulsante, 4 braseros con flama viva y señales nítidas
         if (enVista(0, 0, 290)) {
             dibujarEstrella(ctx, 0, 0, 8, 62, 26, tiempo * 0.07);
-            ctx.fillStyle = enVivo ? 'rgba(251, 191, 36, 0.12)' : 'rgba(255, 132, 25, 0.09)';
+            ctx.fillStyle = enVivo ? 'rgba(251, 191, 36, 0.14)' : 'rgba(255, 132, 25, 0.1)';
             ctx.fill();
-            ctx.strokeStyle = enVivo ? 'rgba(253, 224, 71, 0.42)' : 'rgba(255, 132, 25, 0.32)';
+            ctx.strokeStyle = enVivo ? 'rgba(253, 224, 71, 0.45)' : 'rgba(255, 132, 25, 0.34)';
             ctx.lineWidth = 1.8;
             ctx.stroke();
 
-            ctx.fillStyle = enVivo ? 'rgba(254, 240, 138, 0.42)' : 'rgba(45, 212, 197, 0.36)';
+            const pulsoNuc = 12 + Math.sin(tiempo * 2.5) * 1.8;
+            ctx.strokeStyle = enVivo ? 'rgba(254, 240, 138, 0.32)' : 'rgba(45, 212, 197, 0.26)';
+            ctx.lineWidth = 1.3;
             ctx.beginPath();
-            arcSeguro(ctx, 0, 0, 12 + Math.sin(tiempo * 2.5) * 1.5);
+            arcSeguro(ctx, 0, 0, pulsoNuc + 9);
+            ctx.stroke();
+            ctx.fillStyle = enVivo ? 'rgba(254, 240, 138, 0.48)' : 'rgba(45, 212, 197, 0.42)';
+            ctx.beginPath();
+            arcSeguro(ctx, 0, 0, pulsoNuc);
             ctx.fill();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
+            dibujarEstrella(ctx, 0, 0, 4, 8.5, 3.2, -tiempo * 0.6);
+            ctx.fill();
+
+            // Llamas vivas en forma de gota en los 4 braseros de acceso
+            for (let i = 0; i < BRASEROS_PLAZA.length; i++) {
+                const [bx, by, bCol] = BRASEROS_PLAZA[i];
+                const llama = 5.4 + Math.sin(tiempo * 4.5 + i * 1.7) * 1.1;
+                const baile = Math.sin(tiempo * 6.2 + i * 2.1) * 1.4;
+                ctx.fillStyle = enVivo ? 'rgba(253, 224, 71, 0.24)' : 'rgba(255, 255, 255, 0.14)';
+                ctx.beginPath();
+                arcSeguro(ctx, bx, by, llama * 2.4);
+                ctx.fill();
+                ctx.fillStyle = enVivo ? '#fde047' : bCol;
+                ctx.beginPath();
+                ctx.moveTo(bx + baile, by - llama * 1.85);
+                ctx.quadraticCurveTo(bx + llama * 1.25, by - llama * 0.1, bx, by + llama * 0.95);
+                ctx.quadraticCurveTo(bx - llama * 1.25, by - llama * 0.1, bx + baile, by - llama * 1.85);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                arcSeguro(ctx, bx + baile * 0.35, by - 0.8, llama * 0.44);
+                ctx.fill();
+            }
 
             ctx.font = '800 12px system-ui, -apple-system, sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillStyle = enVivo ? 'rgba(253, 224, 71, 0.46)' : 'rgba(255, 255, 255, 0.3)';
+            ctx.fillStyle = enVivo ? 'rgba(253, 224, 71, 0.48)' : 'rgba(255, 255, 255, 0.32)';
             ctx.fillText('PLAZA CENTRAL', 0, 232);
 
             dibujarSenalPlaza(ctx, -172, -168, '↖ BOSQUE', 'rgba(45, 212, 197, 0.45)', '#5eead4');
@@ -847,88 +1254,117 @@
     function dibujarCristal(ctx, x, y, tipo, t) {
         if (!Number.isFinite(x) || !Number.isFinite(y)) return;
         const fase = t * 3.4 + x * 0.05 + y * 0.05;
-        const flota = Math.sin(fase) * 3.2;
+        const flota = Math.sin(fase) * 3.4;
         const esVital = tipo === 3;
-        const r = tipo === 2 ? 13.5 : esVital ? 12 : tipo === 1 ? 10.5 : 8.5;
+        const r = tipo === 2 ? 13.5 : esVital ? 12.2 : tipo === 1 ? 10.6 : 8.6;
         const col = tipo === 2 ? '#fbbf24' : esVital ? '#34d399' : tipo === 1 ? '#ff8419' : '#2dd4c5';
         const colOsc = tipo === 2 ? '#b45309' : esVital ? '#047857' : tipo === 1 ? '#c2410c' : '#0f766e';
         const colLuz = tipo === 2 ? '#fef9c3' : esVital ? '#d1fae5' : tipo === 1 ? '#ffedd5' : '#ccfbf1';
-        const halo = tipo === 2 ? 'rgba(253, 224, 71, 0.26)' : esVital ? 'rgba(52, 211, 153, 0.28)' : tipo === 1 ? 'rgba(255, 159, 67, 0.22)' : 'rgba(45, 212, 197, 0.22)';
+        const halo = tipo === 2 ? 'rgba(253, 224, 71, 0.28)' : esVital ? 'rgba(52, 211, 153, 0.3)' : tipo === 1 ? 'rgba(255, 159, 67, 0.24)' : 'rgba(45, 212, 197, 0.24)';
 
         ctx.save();
         ctx.translate(x, y);
 
         // Sombra suave en el suelo que respira con la flotación
         const sombraEsc = 1 - flota * 0.03;
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
         ctx.beginPath();
-        ellipseSeguro(ctx, 0, r + 5, r * 0.72 * sombraEsc, r * 0.3 * sombraEsc);
+        ellipseSeguro(ctx, 0, r + 5.2, r * 0.76 * sombraEsc, r * 0.31 * sombraEsc);
         ctx.fill();
 
         ctx.translate(0, flota);
 
-        // Halo pulsante
+        // Halo pulsante + anillo fino para gemas doradas y vitales
+        const rHalo = r * (1.6 + Math.sin(fase * 1.4) * 0.14);
         ctx.fillStyle = halo;
         ctx.beginPath();
-        arcSeguro(ctx, 0, 0, r * (1.58 + Math.sin(fase * 1.4) * 0.14));
+        arcSeguro(ctx, 0, 0, rHalo);
         ctx.fill();
+        if (tipo >= 2) {
+            ctx.strokeStyle = esVital ? 'rgba(110, 231, 183, 0.45)' : 'rgba(254, 240, 138, 0.5)';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            arcSeguro(ctx, 0, 0, r * 1.38 + Math.sin(fase * 1.6) * 1.4);
+            ctx.stroke();
+        }
 
-        // Faceta base del cristal
+        // Gema hexagonal tallada en 4 facetas para brillo tipo joya
         ctx.beginPath();
-        ctx.moveTo(0, -r * 1.28);
-        ctx.lineTo(r * 0.88, -r * 0.12);
-        ctx.lineTo(0, r * 1.25);
-        ctx.lineTo(-r * 0.88, -r * 0.12);
+        ctx.moveTo(0, -r * 1.3);
+        ctx.lineTo(r * 0.88, -r * 0.18);
+        ctx.lineTo(r * 0.54, r * 0.72);
+        ctx.lineTo(0, r * 1.24);
+        ctx.lineTo(-r * 0.54, r * 0.72);
+        ctx.lineTo(-r * 0.88, -r * 0.18);
         ctx.closePath();
         ctx.fillStyle = col;
         ctx.fill();
 
         // Faceta derecha sombreada para volumen 3D
         ctx.beginPath();
-        ctx.moveTo(0, -r * 1.28);
-        ctx.lineTo(r * 0.88, -r * 0.12);
-        ctx.lineTo(0, r * 1.25);
-        ctx.lineTo(r * 0.14, 0);
+        ctx.moveTo(0, -r * 1.3);
+        ctx.lineTo(r * 0.88, -r * 0.18);
+        ctx.lineTo(r * 0.54, r * 0.72);
+        ctx.lineTo(0, r * 1.24);
+        ctx.lineTo(r * 0.12, 0);
         ctx.closePath();
         ctx.fillStyle = colOsc;
         ctx.fill();
 
-        // Faceta superior izquierda luminosa
+        // Faceta superior izquierda luminosa + reflejo central
         ctx.beginPath();
-        ctx.moveTo(0, -r * 1.22);
-        ctx.lineTo(-r * 0.82, -r * 0.12);
-        ctx.lineTo(0, r * 0.18);
+        ctx.moveTo(0, -r * 1.24);
+        ctx.lineTo(-r * 0.82, -r * 0.18);
+        ctx.lineTo(-r * 0.04, r * 0.12);
         ctx.closePath();
         ctx.fillStyle = colLuz;
         ctx.fill();
 
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.32)';
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.36, -r * 0.16);
+        ctx.lineTo(0, -r * 0.58);
+        ctx.lineTo(r * 0.34, -r * 0.16);
+        ctx.lineTo(0, r * 0.42);
+        ctx.closePath();
+        ctx.fill();
+
         // Contorno limpio
         ctx.beginPath();
-        ctx.moveTo(0, -r * 1.28);
-        ctx.lineTo(r * 0.88, -r * 0.12);
-        ctx.lineTo(0, r * 1.25);
-        ctx.lineTo(-r * 0.88, -r * 0.12);
+        ctx.moveTo(0, -r * 1.3);
+        ctx.lineTo(r * 0.88, -r * 0.18);
+        ctx.lineTo(r * 0.54, r * 0.72);
+        ctx.lineTo(0, r * 1.24);
+        ctx.lineTo(-r * 0.54, r * 0.72);
+        ctx.lineTo(-r * 0.88, -r * 0.18);
         ctx.closePath();
         ctx.strokeStyle = colLuz;
         ctx.lineWidth = 1.3;
         ctx.stroke();
 
-        // Cruz / destello curativo en Cristal Vital o brillo estelar en gemas naranjas/doradas
+        // Cruz curativa en Cristal Vital o estrella destellante en gemas medianas/doradas
         if (esVital) {
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(-1.6, -5.2, 3.2, 10.4);
             ctx.fillRect(-5.2, -1.6, 10.4, 3.2);
             const angV = t * 2.5 + x * 0.04;
             ctx.fillStyle = '#a7f3d0';
-            dibujarEstrella(ctx, Math.cos(angV) * (r * 1.15), Math.sin(angV) * (r * 0.85) - 2, 4, 3.6, 1.2, t * 1.8);
+            dibujarEstrella(ctx, Math.cos(angV) * (r * 1.18), Math.sin(angV) * (r * 0.88) - 2, 4, 3.8, 1.2, t * 1.8);
             ctx.fill();
         } else if (tipo >= 1) {
             const angBr = t * 2.2 + x * 0.04;
-            const bx = tipo === 2 ? Math.cos(angBr) * (r * 1.15) : -r * 0.4;
-            const by = tipo === 2 ? Math.sin(angBr) * (r * 0.9) - 2 : -r * 0.72;
+            const bx = tipo === 2 ? Math.cos(angBr) * (r * 1.18) : -r * 0.44;
+            const by = tipo === 2 ? Math.sin(angBr) * (r * 0.92) - 2 : -r * 0.74;
             ctx.fillStyle = '#ffffff';
-            dibujarEstrella(ctx, bx, by, 4, tipo === 2 ? 4.6 : 3.2, 1.1, t * 1.6);
+            dibujarEstrella(ctx, bx, by, 4, tipo === 2 ? 4.8 : 3.4, 1.15, t * 1.6);
             ctx.fill();
+            if (tipo === 2) {
+                const sub = (((t * 16 + x) % 14) + 14) % 14;
+                ctx.fillStyle = `rgba(254, 249, 195, ${(0.8 * (1 - sub / 14)).toFixed(2)})`;
+                ctx.beginPath();
+                arcSeguro(ctx, Math.sin(fase) * 4, -r * 0.9 - sub, 1.7);
+                ctx.fill();
+            }
         }
 
         ctx.restore();
@@ -953,17 +1389,31 @@
             ctx.beginPath();
             arcSeguro(ctx, 0, 0, 33);
             ctx.stroke();
+            ctx.setLineDash(DASH_VACIO);
+            // Dos hojitas ligeras girando en la brisa
+            ctx.fillStyle = '#5eead4';
+            for (let i = 0; i < 2; i++) {
+                const a = i * Math.PI + 0.5;
+                ctx.beginPath();
+                ellipseSeguro(ctx, Math.cos(a) * 32, Math.sin(a) * 32, 4.4, 2.1, a + Math.PI / 2);
+                ctx.fill();
+            }
             ctx.restore();
         } else if (auraId === 'chispas') {
-            ctx.strokeStyle = 'rgba(255, 132, 25, 0.34)';
+            ctx.fillStyle = 'rgba(255, 132, 25, 0.1)';
+            ctx.beginPath();
+            arcSeguro(ctx, 0, 0, 32);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255, 132, 25, 0.36)';
             ctx.lineWidth = 1.8;
             ctx.beginPath();
             arcSeguro(ctx, 0, 0, 29);
             ctx.stroke();
             for (let i = 0; i < 5; i++) {
                 const a = t * 2.4 + (i * Math.PI * 2) / 5;
-                const sx = Math.cos(a) * 30;
-                const sy = Math.sin(a) * 30;
+                const rad = 30 + Math.sin(t * 5 + i * 1.4) * 1.6;
+                const sx = Math.cos(a) * rad;
+                const sy = Math.sin(a) * rad;
                 ctx.fillStyle = i % 2 === 0 ? '#ff8419' : '#fde047';
                 dibujarEstrella(ctx, sx, sy, 4, 4.8, 2.0, a);
                 ctx.fill();
@@ -980,8 +1430,21 @@
                 dibujarEstrella(ctx, Math.cos(a) * 32, Math.sin(a) * 32, 4, 5, 1.8, t * 2);
                 ctx.fill();
             }
+            // Media luna plateada orbitando suave
+            const aLun = t * 1.25;
+            const lx = Math.cos(aLun) * 33;
+            const ly = Math.sin(aLun) * 33;
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            arcSeguro(ctx, lx, ly, 4.2);
+            ctx.fill();
+            ctx.fillStyle = '#141a32';
+            ctx.beginPath();
+            arcSeguro(ctx, lx + 1.8, ly - 1, 3.6);
+            ctx.fill();
         } else if (auraId === 'prisma') {
             const cols = ['rgba(56, 189, 248, 0.72)', 'rgba(251, 113, 133, 0.68)', 'rgba(253, 224, 71, 0.68)'];
+            const gemCols = ['#67e8f9', '#fda4af', '#fef08a'];
             for (let i = 0; i < 3; i++) {
                 const ini = t * 1.8 + (i * Math.PI * 2) / 3;
                 ctx.strokeStyle = cols[i];
@@ -989,6 +1452,10 @@
                 ctx.beginPath();
                 arcSeguro(ctx, 0, 0, 28 + (i % 2) * 3, ini, ini + 1.45);
                 ctx.stroke();
+                const aGem = ini + 1.75;
+                ctx.fillStyle = gemCols[i];
+                dibujarEstrella(ctx, Math.cos(aGem) * 31, Math.sin(aGem) * 31, 4, 4.2, 1.5, aGem);
+                ctx.fill();
             }
         } else if (auraId === 'halo_dorado') {
             ctx.fillStyle = 'rgba(251, 191, 36, 0.15)';
@@ -1078,10 +1545,23 @@
             ctx.beginPath();
             ellipseSeguro(ctx, 0, 0, 35, 17, -t * 0.65 + Math.PI / 3);
             ctx.stroke();
+            const ptsC = [];
             for (let i = 0; i < 4; i++) {
                 const a = t * 1.9 + (i * Math.PI) / 2;
-                ctx.fillStyle = '#e0e7ff';
-                dibujarEstrella(ctx, Math.cos(a) * 33, Math.sin(a) * 19, 4, 4, 1.4, a);
+                ptsC.push([Math.cos(a) * 33, Math.sin(a) * 19, a]);
+            }
+            ctx.strokeStyle = 'rgba(224, 231, 255, 0.34)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for (let i = 0; i < ptsC.length; i++) {
+                if (i === 0) ctx.moveTo(ptsC[i][0], ptsC[i][1]);
+                else ctx.lineTo(ptsC[i][0], ptsC[i][1]);
+            }
+            ctx.closePath();
+            ctx.stroke();
+            for (let i = 0; i < ptsC.length; i++) {
+                ctx.fillStyle = i % 2 === 0 ? '#e0e7ff' : '#fef08a';
+                dibujarEstrella(ctx, ptsC[i][0], ptsC[i][1], 4, 4.2, 1.45, ptsC[i][2]);
                 ctx.fill();
             }
         }
@@ -1108,7 +1588,7 @@
             ctx.beginPath();
             ellipseSeguro(ctx, -6, -9, 6.2, 3.6, 0.45);
             ctx.fill();
-            // Hoja delantera con nervadura y gota
+            // Hoja delantera con nervadura y gotita de rocío
             ctx.fillStyle = '#4ade80';
             ctx.beginPath();
             ellipseSeguro(ctx, 6.5, -10, 7.6, 4.2, -0.4);
@@ -1119,6 +1599,10 @@
             ctx.moveTo(2, -8);
             ctx.lineTo(11, -11.5);
             ctx.stroke();
+            ctx.fillStyle = '#e0f2fe';
+            ctx.beginPath();
+            arcSeguro(ctx, 9.5, -11.8, 1.4);
+            ctx.fill();
         } else if (sombreroId === 'antena') {
             const incl = Math.sin(t * 5) * 1.6;
             ctx.fillStyle = '#64748b';
@@ -1130,6 +1614,13 @@
             ctx.moveTo(0, -1);
             ctx.quadraticCurveTo(incl * 0.5, -8, incl, -13);
             ctx.stroke();
+            // Ondas de señal espacial sobre la antena
+            ctx.strokeStyle = 'rgba(125, 211, 252, 0.58)';
+            ctx.lineWidth = 1.3;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            arcSeguro(ctx, incl, -14, 9.5 + ((((t * 6) % 3) + 3) % 3), Math.PI * 1.22, Math.PI * 1.78);
+            ctx.stroke();
             ctx.fillStyle = 'rgba(253, 224, 71, 0.34)';
             ctx.beginPath();
             arcSeguro(ctx, incl, -14, 7.5 + Math.sin(t * 6) * 1);
@@ -1138,14 +1629,17 @@
             dibujarEstrella(ctx, incl, -14, 4, 5.5, 2.5, t * 1.4);
             ctx.fill();
         } else if (sombreroId === 'chullo') {
-            // Gorro Andino tradicional con tejido multicolor y borlas
+            // Gorro Andino tradicional con tejido multicolor, contorno limpio y borlas
             ctx.fillStyle = '#be123c';
+            ctx.strokeStyle = '#3b0718';
+            ctx.lineWidth = 1.4;
             ctx.beginPath();
             arcSeguro(ctx, 0, 3, 16.8, Math.PI, 0);
             ctx.closePath();
             ctx.fill();
+            ctx.stroke();
 
-            // Franja tejida andina turquesa + rombos dorados
+            // Franja tejida andina turquesa + rombos dorados y puntada superior
             ctx.fillStyle = '#0f766e';
             ctx.fillRect(-16, -4, 32, 5.5);
             ctx.fillStyle = '#2dd4c5';
@@ -1161,37 +1655,57 @@
             ctx.fillStyle = '#fbbf24';
             ctx.fillRect(-16, 1, 32, 2.8);
 
-            // Orejeras laterales con pompones
+            // Orejeras laterales con cordones trenzados y borlas andinas
+            const vaivenBorla = Math.sin(t * 4.5) * 1.3;
             ctx.fillStyle = '#e11d48';
+            ctx.strokeStyle = '#3b0718';
+            ctx.lineWidth = 1.2;
             rectRedondeado(ctx, -18, 2, 5.5, 11.5, 2.6);
             ctx.fill();
+            ctx.stroke();
             rectRedondeado(ctx, 12.5, 2, 5.5, 11.5, 2.6);
             ctx.fill();
+            ctx.stroke();
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(-15.2, 13.5);
+            ctx.lineTo(-15.2 + vaivenBorla, 18);
+            ctx.moveTo(15.2, 13.5);
+            ctx.lineTo(15.2 - vaivenBorla, 18);
+            ctx.stroke();
             ctx.fillStyle = '#2dd4c5';
             ctx.beginPath();
-            arcSeguro(ctx, -15.2, 14.5, 2.6);
-            arcSeguro(ctx, 15.2, 14.5, 2.6);
+            arcSeguro(ctx, -15.2 + vaivenBorla, 19, 2.5);
+            arcSeguro(ctx, 15.2 - vaivenBorla, 19, 2.5);
             ctx.fill();
 
-            // Pompón superior
+            // Pompón esponjoso superior con brillo
             const bobP = Math.sin(t * 6) * 0.8;
             ctx.fillStyle = '#fef08a';
             ctx.strokeStyle = '#f59e0b';
             ctx.lineWidth = 1.2;
             ctx.beginPath();
-            arcSeguro(ctx, 0, -14.5 + bobP, 4.4);
+            arcSeguro(ctx, 0, -14.5 + bobP, 4.6);
             ctx.fill();
             ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            arcSeguro(ctx, -1.5, -16 + bobP, 1.3);
+            ctx.fill();
         } else if (sombreroId === 'boina') {
             ctx.fillStyle = '#6d28d9';
             ctx.beginPath();
             ellipseSeguro(ctx, -1, 1, 15, 4.5, -0.1);
             ctx.fill();
             ctx.fillStyle = '#8b5cf6';
+            ctx.strokeStyle = '#3b0764';
+            ctx.lineWidth = 1.3;
             ctx.beginPath();
             ellipseSeguro(ctx, -2, -3, 17, 7.5, -0.18);
             ctx.fill();
-            ctx.fillStyle = 'rgba(221, 214, 254, 0.35)';
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(221, 214, 254, 0.38)';
             ctx.beginPath();
             ellipseSeguro(ctx, -6, -6, 7, 2.8, -0.22);
             ctx.fill();
@@ -1200,10 +1714,10 @@
             ctx.fill();
             // Insignia estelar dorada
             ctx.fillStyle = '#fde047';
-            dibujarEstrella(ctx, 8, -2, 4, 3.6, 1.4, 0);
+            dibujarEstrella(ctx, 8, -2, 4, 3.8, 1.5, 0);
             ctx.fill();
         } else if (sombreroId === 'casco') {
-            // Casco espacial burbuja con reflejo brillante
+            // Casco espacial burbuja con bisel frontal y reflejo brillante
             ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
             ctx.strokeStyle = '#e2e8f0';
             ctx.lineWidth = 2.4;
@@ -1211,21 +1725,34 @@
             arcSeguro(ctx, 0, 17, 23.5, Math.PI * 1.05, Math.PI * 1.95);
             ctx.fill();
             ctx.stroke();
-            // Reflejo curvo del cristal
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+            // Aro plateado de la visera
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            arcSeguro(ctx, 0, 17, 23.5, Math.PI * 1.05, Math.PI * 1.15);
+            ctx.stroke();
+            ctx.beginPath();
+            arcSeguro(ctx, 0, 17, 23.5, Math.PI * 1.85, Math.PI * 1.95);
+            ctx.stroke();
+            // Doble reflejo curvo del cristal
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
             ctx.lineWidth = 2.2;
             ctx.lineCap = 'round';
             ctx.beginPath();
             arcSeguro(ctx, 0, 17, 19.5, Math.PI * 1.18, Math.PI * 1.42);
             ctx.stroke();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+            ctx.beginPath();
+            arcSeguro(ctx, -5, -1.5, 1.5);
+            ctx.fill();
             // Lucecitas laterales
             ctx.fillStyle = '#2dd4c5';
             ctx.beginPath();
-            arcSeguro(ctx, -22, 13, 2.4);
-            arcSeguro(ctx, 22, 13, 2.4);
+            arcSeguro(ctx, -22, 13, 2.5);
+            arcSeguro(ctx, 22, 13, 2.5);
             ctx.fill();
         } else if (sombreroId === 'corona_directo') {
-            // Corona dorada real con terciopelo y gemas
+            // Corona dorada real con terciopelo, gemas y destello en la punta
             ctx.fillStyle = '#991b1b';
             ctx.beginPath();
             arcSeguro(ctx, 0, 1, 10, Math.PI, 0);
@@ -1244,7 +1771,16 @@
             ctx.closePath();
             ctx.fill();
             ctx.stroke();
-            // Gemas
+            // Gemas, perlas y destello en la punta mayor
+            ctx.fillStyle = '#fef9c3';
+            ctx.beginPath();
+            arcSeguro(ctx, 0, -16, 2.1);
+            arcSeguro(ctx, -15, -11, 1.7);
+            arcSeguro(ctx, 15, -11, 1.7);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            dibujarEstrella(ctx, 0, -16, 4, 4.2 + Math.sin(t * 4) * 0.7, 1.2, t * 1.1);
+            ctx.fill();
             ctx.fillStyle = '#2dd4c5';
             ctx.beginPath();
             arcSeguro(ctx, 0, -3.5, 3);
@@ -1269,6 +1805,11 @@
             ctx.moveTo(15, 11.5);
             ctx.quadraticCurveTo(22, 14 - onda * 0.6, 26, 20 - onda * 0.5);
             ctx.stroke();
+            // Nudo lateral del pañuelo
+            ctx.fillStyle = '#c2410c';
+            ctx.beginPath();
+            arcSeguro(ctx, 17, 10, 3.2);
+            ctx.fill();
 
             ctx.fillStyle = '#ff8419';
             ctx.strokeStyle = '#9a3412';
@@ -1284,7 +1825,7 @@
             dibujarEstrella(ctx, 0, 9.6, 4, 2.6, 1.1, 0);
             ctx.fill();
         } else if (sombreroId === 'auriculares') {
-            // Diadema acolchada, copas RGB y micrófono gamer
+            // Diadema acolchada, copas RGB y micrófono gamer con LED activo
             ctx.strokeStyle = '#1e293b';
             ctx.lineWidth = 4.6;
             ctx.beginPath();
@@ -1311,13 +1852,17 @@
             arcSeguro(ctx, -20.6, 17.5, 1.4);
             arcSeguro(ctx, 20.6, 17.5, 1.4);
             ctx.fill();
-            // Micrófono discreto
+            // Micrófono discreto con LED turquesa encendido
             ctx.strokeStyle = '#334155';
             ctx.lineWidth = 1.8;
             ctx.beginPath();
             ctx.moveTo(-20, 22);
             ctx.quadraticCurveTo(-17, 26, -10, 25);
             ctx.stroke();
+            ctx.fillStyle = '#2dd4c5';
+            ctx.beginPath();
+            arcSeguro(ctx, -9.8, 25, 1.5);
+            ctx.fill();
         } else if (sombreroId === 'mago') {
             ctx.fillStyle = '#3b0764';
             ctx.strokeStyle = '#c4b5fd';
@@ -1336,38 +1881,77 @@
             ctx.fill();
             ctx.stroke();
 
-            // Banda dorada y estrella brillante
+            // Dije estelar colgando de la punta del gorro
+            const bal = Math.sin(t * 4.2) * 1.8;
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(4, -20);
+            ctx.lineTo(5 + bal, -14.5);
+            ctx.stroke();
+            ctx.fillStyle = '#fef08a';
+            dibujarEstrella(ctx, 5 + bal, -13.2, 4, 3.1, 1.2, t * 2);
+            ctx.fill();
+
+            // Banda dorada, estrella y media luna mística
             ctx.fillStyle = '#fbbf24';
             rectRedondeado(ctx, -11.5, -2.5, 23, 3.4, 1.4);
             ctx.fill();
             ctx.fillStyle = '#fef08a';
-            dibujarEstrella(ctx, 0.5, -8.5, 4, 4.2, 1.6, t * 0.6);
+            dibujarEstrella(ctx, -1, -8.5, 4, 4.2, 1.6, t * 0.6);
+            ctx.fill();
+            ctx.fillStyle = '#e0e7ff';
+            ctx.beginPath();
+            arcSeguro(ctx, 6.2, -9.2, 2.4);
+            ctx.fill();
+            ctx.fillStyle = '#4c1d95';
+            ctx.beginPath();
+            arcSeguro(ctx, 7.2, -9.6, 2.1);
             ctx.fill();
         } else if (sombreroId === 'flor') {
-            // Flor tricolor boliviana (Kantuta) con hojas verdes
+            // Flor tricolor boliviana (Kantuta) con hojas verdes, pétalos definidos y estambres dorados
             ctx.translate(9, -1);
             ctx.fillStyle = '#15803d';
+            ctx.strokeStyle = '#052e16';
+            ctx.lineWidth = 0.9;
             ctx.beginPath();
-            ellipseSeguro(ctx, -6, 4, 6, 2.6, 0.5);
-            ellipseSeguro(ctx, 5, 5, 5.5, 2.4, -0.4);
+            ellipseSeguro(ctx, -6, 4, 6.2, 2.7, 0.5);
             ctx.fill();
+            ctx.stroke();
+            ctx.beginPath();
+            ellipseSeguro(ctx, 5, 5, 5.6, 2.5, -0.4);
+            ctx.fill();
+            ctx.stroke();
             const cols = ['#ef4444', '#fbbf24', '#22c55e', '#ef4444', '#fbbf24', '#22c55e'];
             for (let i = 0; i < 6; i++) {
                 const a = (i * Math.PI * 2) / 6 + t * 0.35;
                 ctx.fillStyle = cols[i];
+                ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+                ctx.lineWidth = 0.8;
                 ctx.beginPath();
-                ellipseSeguro(ctx, Math.cos(a) * 5.6, Math.sin(a) * 5.6, 4.6, 3.1, a);
+                ellipseSeguro(ctx, Math.cos(a) * 5.8, Math.sin(a) * 5.8, 4.8, 3.2, a);
                 ctx.fill();
+                ctx.stroke();
             }
             ctx.fillStyle = '#fef9c3';
             ctx.beginPath();
-            arcSeguro(ctx, 0, 0, 3.4);
+            arcSeguro(ctx, 0, 0, 3.5);
             ctx.fill();
             ctx.fillStyle = '#f59e0b';
             ctx.beginPath();
-            arcSeguro(ctx, 0, 0, 1.4);
+            arcSeguro(ctx, 0, 0, 1.5);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            arcSeguro(ctx, -1, -1, 0.9);
             ctx.fill();
         } else if (sombreroId === 'visera') {
+            // Patillas metálicas laterales + visor neón holográfico
+            ctx.fillStyle = '#334155';
+            rectRedondeado(ctx, -19.5, 13, 3.5, 4.5, 1.5);
+            ctx.fill();
+            rectRedondeado(ctx, 16, 13, 3.5, 4.5, 1.5);
+            ctx.fill();
             ctx.fillStyle = '#0f172a';
             ctx.strokeStyle = '#22d3ee';
             ctx.lineWidth = 1.8;
@@ -1377,15 +1961,19 @@
             ctx.fillStyle = gradLinealCache(ctx, 's:visera', -14, 12, 14, 18, [[0, 'rgba(34, 211, 238, 0.72)'], [0.5, 'rgba(167, 139, 250, 0.65)'], [1, 'rgba(45, 212, 197, 0.72)']], 'rgba(34, 211, 238, 0.5)');
             rectRedondeado(ctx, -14, 12.5, 28, 5.5, 2.4);
             ctx.fill();
-            // Brillo diagonal animado
+            // Brillo diagonal animado y punto LED de estado
             const barrido = ((t * 18) % 24) - 12;
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.68)';
             ctx.beginPath();
             ctx.moveTo(barrido - 2, 12.5);
             ctx.lineTo(barrido + 2, 12.5);
             ctx.lineTo(barrido - 1, 18);
             ctx.lineTo(barrido - 5, 18);
             ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath();
+            arcSeguro(ctx, 11.5, 15.2, 1.1);
             ctx.fill();
         }
         ctx.restore();
@@ -1396,24 +1984,41 @@
             const ala = Math.sin(t * 16) * 0.45;
             ctx.fillStyle = 'rgba(253, 224, 71, 0.28)';
             ctx.beginPath();
-            arcSeguro(ctx, 0, 0, 10.5);
+            arcSeguro(ctx, 0, 0, 10.8);
             ctx.fill();
-            ctx.fillStyle = 'rgba(186, 230, 253, 0.85)';
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 1;
             ctx.beginPath();
-            ellipseSeguro(ctx, -5.5, -2, 5.2, 3, -0.5 + ala);
-            ellipseSeguro(ctx, 5.5, -2, 5.2, 3, 0.5 - ala);
+            ctx.moveTo(-1.6, -3.6);
+            ctx.quadraticCurveTo(-3.4, -7.2, -4.6, -7.4);
+            ctx.moveTo(1.6, -3.6);
+            ctx.quadraticCurveTo(3.4, -7.2, 4.6, -7.4);
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(186, 230, 253, 0.88)';
+            ctx.beginPath();
+            ellipseSeguro(ctx, -5.6, -1.8, 5.4, 3.1, -0.5 + ala);
+            ellipseSeguro(ctx, 5.6, -1.8, 5.4, 3.1, 0.5 - ala);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+            ctx.beginPath();
+            ellipseSeguro(ctx, -6.4, -2.4, 2.2, 1.1, -0.5 + ala);
+            ellipseSeguro(ctx, 6.4, -2.4, 2.2, 1.1, 0.5 - ala);
             ctx.fill();
             ctx.fillStyle = '#fef08a';
             ctx.beginPath();
-            arcSeguro(ctx, 0, 0.5, 4.6);
+            arcSeguro(ctx, 0, 0.5, 4.7);
+            ctx.fill();
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath();
+            arcSeguro(ctx, 0, 3.5, 2.6);
             ctx.fill();
             ctx.fillStyle = '#1e293b';
             ctx.beginPath();
-            arcSeguro(ctx, -1.6, 0, 0.9);
-            arcSeguro(ctx, 1.6, 0, 0.9);
+            arcSeguro(ctx, -1.6, -0.2, 0.95);
+            arcSeguro(ctx, 1.6, -0.2, 0.95);
             ctx.fill();
         } else if (mascotaId === 'cubo') {
-            ctx.rotate(Math.sin(t * 2.5) * 0.24);
+            ctx.rotate(Math.sin(t * 2.5) * 0.22);
             ctx.fillStyle = '#0f766e';
             rectRedondeado(ctx, -6.5, -5.5, 13, 13, 3);
             ctx.fill();
@@ -1423,158 +2028,238 @@
             rectRedondeado(ctx, -6, -6.5, 12, 12, 2.8);
             ctx.fill();
             ctx.stroke();
-            ctx.fillStyle = '#06211f';
-            ctx.fillRect(-3.4, -2, 2.2, 2.8);
-            ctx.fillRect(1.2, -2, 2.2, 2.8);
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(-3, -1.6, 0.9, 0.9);
-            ctx.fillRect(1.6, -1.6, 0.9, 0.9);
-        } else if (mascotaId === 'estrella') {
-            ctx.fillStyle = 'rgba(253, 224, 71, 0.24)';
-            ctx.beginPath();
-            arcSeguro(ctx, 0, 0, 10.5);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+            rectRedondeado(ctx, -4.8, -5.6, 9.6, 3.4, 1.4);
             ctx.fill();
+            ctx.fillStyle = '#06211f';
+            ctx.fillRect(-3.5, -1.8, 2.2, 2.8);
+            ctx.fillRect(1.3, -1.8, 2.2, 2.8);
+            ctx.fillRect(-1.5, 2.1, 3, 1.1);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(-3.1, -1.4, 0.9, 0.9);
+            ctx.fillRect(1.7, -1.4, 0.9, 0.9);
+            // Píxel flotante travieso y antenita luminosa
+            ctx.fillStyle = '#99f6e4';
+            ctx.fillRect(-1.2, -9.8, 2.4, 2.4);
+            ctx.fillRect(7.4, -7.2 + Math.sin(t * 5) * 1.4, 2.2, 2.2);
+        } else if (mascotaId === 'estrella') {
+            ctx.fillStyle = 'rgba(253, 224, 71, 0.26)';
+            ctx.beginPath();
+            arcSeguro(ctx, 0, 0, 10.8);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(254, 249, 195, 0.42)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            arcSeguro(ctx, 0, 0, 9.6 + Math.sin(t * 4.5) * 0.8);
+            ctx.stroke();
             ctx.fillStyle = '#fbbf24';
             ctx.strokeStyle = '#fef9c3';
             ctx.lineWidth = 1.2;
-            dibujarEstrella(ctx, 0, 0, 5, 8.6, 4.3, Math.sin(t * 2.4) * 0.2);
+            dibujarEstrella(ctx, 0, 0, 5, 8.8, 4.5, Math.sin(t * 2.4) * 0.2);
             ctx.fill();
             ctx.stroke();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+            ctx.beginPath();
+            arcSeguro(ctx, -1.6, -2.6, 2);
+            ctx.fill();
             ctx.fillStyle = '#140b03';
             ctx.beginPath();
-            arcSeguro(ctx, -2.1, -0.4, 1);
-            arcSeguro(ctx, 2.1, -0.4, 1);
+            arcSeguro(ctx, -2.1, -0.4, 1.05);
+            arcSeguro(ctx, 2.1, -0.4, 1.05);
             ctx.fill();
-            ctx.fillStyle = 'rgba(251, 113, 133, 0.65)';
+            ctx.strokeStyle = '#140b03';
+            ctx.lineWidth = 1;
+            ctx.lineCap = 'round';
             ctx.beginPath();
-            arcSeguro(ctx, -3.5, 1.3, 1);
-            arcSeguro(ctx, 3.5, 1.3, 1);
+            arcSeguro(ctx, 0, 1.2, 1.7, 0.15 * Math.PI, 0.85 * Math.PI);
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(251, 113, 133, 0.72)';
+            ctx.beginPath();
+            arcSeguro(ctx, -3.6, 1.3, 1.1);
+            arcSeguro(ctx, 3.6, 1.3, 1.1);
             ctx.fill();
         } else if (mascotaId === 'gota') {
-            ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.26)';
             ctx.beginPath();
-            arcSeguro(ctx, 0, 1, 9.5);
+            arcSeguro(ctx, 0, 1, 9.8);
             ctx.fill();
             ctx.fillStyle = '#38bdf8';
             ctx.strokeStyle = '#e0f2fe';
             ctx.lineWidth = 1.3;
             ctx.beginPath();
             ctx.moveTo(0, -9);
-            ctx.quadraticCurveTo(8, 1.5, 0, 7.5);
+            ctx.quadraticCurveTo(8, 1.5, 0, 7.6);
             ctx.quadraticCurveTo(-8, 1.5, 0, -9);
             ctx.closePath();
             ctx.fill();
             ctx.stroke();
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
             ctx.beginPath();
             ellipseSeguro(ctx, -2.2, -1.2, 1.5, 3, -0.3);
             ctx.fill();
+            // Gotita satélite flotando
+            ctx.fillStyle = '#bae6fd';
+            ctx.beginPath();
+            arcSeguro(ctx, 5.8, -6 + Math.sin(t * 5) * 1.2, 1.6);
+            ctx.fill();
             ctx.fillStyle = '#0c4a6e';
             ctx.beginPath();
-            arcSeguro(ctx, -1.8, 1.8, 1);
-            arcSeguro(ctx, 1.8, 1.8, 1);
+            arcSeguro(ctx, -1.8, 1.6, 1.05);
+            arcSeguro(ctx, 1.8, 1.6, 1.05);
             ctx.fill();
-        } else if (mascotaId === 'fenix') {
-            const aleteo = Math.sin(t * 14) * 2.4;
-            ctx.fillStyle = 'rgba(255, 132, 25, 0.26)';
+            ctx.strokeStyle = '#0c4a6e';
+            ctx.lineWidth = 1;
+            ctx.lineCap = 'round';
             ctx.beginPath();
-            arcSeguro(ctx, 0, 0, 11);
+            arcSeguro(ctx, 0, 3, 1.5, 0.15 * Math.PI, 0.85 * Math.PI);
+            ctx.stroke();
+        } else if (mascotaId === 'fenix') {
+            const aleteo = Math.sin(t * 14) * 2.5;
+            ctx.fillStyle = 'rgba(255, 132, 25, 0.28)';
+            ctx.beginPath();
+            arcSeguro(ctx, 0, 0, 11.4);
             ctx.fill();
-            // Alas ardientes
+            // Plumas ardientes de cola y alas
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.moveTo(-3, 4);
+            ctx.lineTo(0, 10.5 + Math.sin(t * 12) * 1.2);
+            ctx.lineTo(3, 4);
+            ctx.closePath();
+            ctx.fill();
             ctx.fillStyle = '#fde047';
             ctx.beginPath();
-            ctx.moveTo(-10, -2 + aleteo);
+            ctx.moveTo(-10.5, -2 + aleteo);
             ctx.lineTo(-3, -7);
             ctx.lineTo(0, 0);
             ctx.lineTo(3, -7);
-            ctx.lineTo(10, -2 + aleteo);
-            ctx.lineTo(0, 5);
+            ctx.lineTo(10.5, -2 + aleteo);
+            ctx.lineTo(0, 5.2);
             ctx.closePath();
             ctx.fill();
-            // Cuerpo y cresta
+            // Cuerpo, cresta y piquito dorado
             ctx.fillStyle = '#ff8419';
             ctx.beginPath();
             arcSeguro(ctx, 0, 0.5, 5.6);
             ctx.fill();
             ctx.fillStyle = '#fef08a';
             ctx.beginPath();
-            ctx.moveTo(-2, -4.5);
-            ctx.lineTo(0, -9.5);
-            ctx.lineTo(2, -4.5);
+            ctx.moveTo(-2.4, -4.4);
+            ctx.lineTo(0, -10.2);
+            ctx.lineTo(2.4, -4.4);
             ctx.closePath();
             ctx.fill();
             ctx.fillStyle = '#140b03';
             ctx.beginPath();
-            arcSeguro(ctx, -1.8, 0, 1);
-            arcSeguro(ctx, 1.8, 0, 1);
+            arcSeguro(ctx, -1.9, -0.2, 1.05);
+            arcSeguro(ctx, 1.9, -0.2, 1.05);
+            ctx.fill();
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.moveTo(-1.3, 1.1);
+            ctx.lineTo(1.3, 1.1);
+            ctx.lineTo(0, 3);
+            ctx.closePath();
             ctx.fill();
         } else if (mascotaId === 'cometa') {
-            ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
-            ctx.lineWidth = 5;
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.48)';
+            ctx.lineWidth = 5.4;
             ctx.lineCap = 'round';
             ctx.beginPath();
             ctx.moveTo(0, 0);
-            ctx.quadraticCurveTo(-6, 2, -12, 6);
+            ctx.quadraticCurveTo(-6, 2, -13, 6.5);
             ctx.stroke();
-            ctx.strokeStyle = 'rgba(224, 242, 254, 0.85)';
-            ctx.lineWidth = 2;
+            ctx.strokeStyle = 'rgba(224, 242, 254, 0.88)';
+            ctx.lineWidth = 2.1;
             ctx.stroke();
+            ctx.fillStyle = '#fef08a';
+            dibujarEstrella(ctx, -11, 5.2, 4, 2.8, 1, t * 3);
+            ctx.fill();
             ctx.fillStyle = '#7dd3fc';
             ctx.beginPath();
-            arcSeguro(ctx, 0, 0, 6);
+            arcSeguro(ctx, 0, 0, 6.2);
             ctx.fill();
             ctx.fillStyle = '#f0f9ff';
             ctx.beginPath();
-            arcSeguro(ctx, -1, -1, 3.6);
+            arcSeguro(ctx, -1, -1, 3.8);
             ctx.fill();
             ctx.fillStyle = '#0c4a6e';
             ctx.beginPath();
-            arcSeguro(ctx, -1.5, 0.4, 0.9);
-            arcSeguro(ctx, 1.8, 0.4, 0.9);
+            arcSeguro(ctx, -1.6, 0.2, 0.95);
+            arcSeguro(ctx, 1.9, 0.2, 0.95);
             ctx.fill();
+            ctx.strokeStyle = '#0c4a6e';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            arcSeguro(ctx, 0.2, 1.8, 1.5, 0.15 * Math.PI, 0.85 * Math.PI);
+            ctx.stroke();
         } else if (mascotaId === 'buhito') {
             const ala = Math.sin(t * 10) * 1.4;
             // Orejitas de búho
             ctx.fillStyle = '#6d28d9';
             ctx.beginPath();
             ctx.moveTo(-6, -4);
-            ctx.lineTo(-7.5, -9.5);
+            ctx.lineTo(-7.8, -9.8);
             ctx.lineTo(-2, -6);
             ctx.moveTo(6, -4);
-            ctx.lineTo(7.5, -9.5);
+            ctx.lineTo(7.8, -9.8);
             ctx.lineTo(2, -6);
             ctx.fill();
             // Alitas laterales
             ctx.fillStyle = '#7c3aed';
             ctx.beginPath();
-            ellipseSeguro(ctx, -7, 1 + ala * 0.4, 2.6, 4.4, 0.3);
-            ellipseSeguro(ctx, 7, 1 + ala * 0.4, 2.6, 4.4, -0.3);
+            ellipseSeguro(ctx, -7.2, 1 + ala * 0.4, 2.7, 4.5, 0.3);
+            ellipseSeguro(ctx, 7.2, 1 + ala * 0.4, 2.7, 4.5, -0.3);
             ctx.fill();
             // Cuerpo redondo y pancita crema
             ctx.fillStyle = '#a78bfa';
             ctx.beginPath();
-            arcSeguro(ctx, 0, 0, 7);
+            arcSeguro(ctx, 0, 0, 7.2);
             ctx.fill();
             ctx.fillStyle = '#ede9fe';
             ctx.beginPath();
-            ellipseSeguro(ctx, 0, 3.2, 4.2, 3.2);
+            ellipseSeguro(ctx, 0, 3.4, 4.3, 3.2);
             ctx.fill();
-            // Ojazos dorados y piquito naranja
-            ctx.fillStyle = '#fef08a';
-            ctx.beginPath();
-            arcSeguro(ctx, -2.8, -1.2, 2.4);
-            arcSeguro(ctx, 2.8, -1.2, 2.4);
+            // Bufandita andina tricolor sutil en el cuello
+            ctx.fillStyle = '#e11d48';
+            rectRedondeado(ctx, -5.2, 2, 10.4, 2.2, 1);
             ctx.fill();
-            ctx.fillStyle = '#1e1b4b';
-            ctx.beginPath();
-            arcSeguro(ctx, -2.8, -1.2, 1.1);
-            arcSeguro(ctx, 2.8, -1.2, 1.1);
-            ctx.fill();
+            ctx.fillStyle = '#2dd4c5';
+            ctx.fillRect(-2.4, 2.2, 4.8, 1.8);
+            // Ojazos dorados con parpadeo periódico y piquito naranja
+            const parpBuho = (t % 4.6) > 4.46;
+            if (parpBuho) {
+                ctx.strokeStyle = '#1e1b4b';
+                ctx.lineWidth = 1.4;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                arcSeguro(ctx, -2.8, -1.1, 2, Math.PI * 1.15, Math.PI * 1.85);
+                ctx.stroke();
+                ctx.beginPath();
+                arcSeguro(ctx, 2.8, -1.1, 2, Math.PI * 1.15, Math.PI * 1.85);
+                ctx.stroke();
+            } else {
+                ctx.fillStyle = '#fef08a';
+                ctx.beginPath();
+                arcSeguro(ctx, -2.8, -1.2, 2.45);
+                arcSeguro(ctx, 2.8, -1.2, 2.45);
+                ctx.fill();
+                ctx.fillStyle = '#1e1b4b';
+                ctx.beginPath();
+                arcSeguro(ctx, -2.8, -1.2, 1.15);
+                arcSeguro(ctx, 2.8, -1.2, 1.15);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                arcSeguro(ctx, -3.2, -1.7, 0.5);
+                arcSeguro(ctx, 2.4, -1.7, 0.5);
+                ctx.fill();
+            }
             ctx.fillStyle = '#ff8419';
             ctx.beginPath();
-            ctx.moveTo(-1.4, 0.8);
-            ctx.lineTo(1.4, 0.8);
-            ctx.lineTo(0, 3);
+            ctx.moveTo(-1.4, 0.6);
+            ctx.lineTo(1.4, 0.6);
+            ctx.lineTo(0, 2.7);
             ctx.closePath();
             ctx.fill();
         }
@@ -1583,12 +2268,78 @@
     function dibujarMascota(ctx, mascotaId, t) {
         if (!mascotaId || mascotaId === 'ninguna') return;
         const a = t * 2.0;
+        const bobM = Math.sin(t * 5) * 3;
         const mx = Math.cos(a) * 34;
-        const my = Math.sin(a) * 24 - 6 + Math.sin(t * 5) * 3;
+        const my = Math.sin(a) * 24 - 6 + bobM;
+        const tx = Math.cos(a - 0.34) * 34;
+        const ty = Math.sin(a - 0.34) * 24 - 6 + Math.sin(t * 5 - 0.6) * 2.4;
+        const tx2 = Math.cos(a - 0.62) * 34;
+        const ty2 = Math.sin(a - 0.62) * 24 - 6 + Math.sin(t * 5 - 1.1) * 2.1;
+
+        // Sombra flotante y doble destello de estela temático detrás de la mascota
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+        ctx.beginPath();
+        ellipseSeguro(ctx, mx, my + 12.5 - bobM * 0.4, 5.2, 2.2);
+        ctx.fill();
+
+        ctx.fillStyle = MASCOTA_ESTELA[mascotaId] || 'rgba(254, 240, 138, 0.52)';
+        ctx.beginPath();
+        arcSeguro(ctx, tx, ty, 2.2);
+        arcSeguro(ctx, tx2, ty2, 1.3);
+        ctx.fill();
+
         ctx.save();
         ctx.translate(mx, my);
         dibujarMascotaForma(ctx, mascotaId, t);
         ctx.restore();
+    }
+
+    // Acabado artesanal por paleta especial dentro del cuerpo del Chispín (sin gradientes extra)
+    function dibujarPatronPiel(ctx, palId, t) {
+        if (palId === 'galaxia') {
+            ctx.fillStyle = 'rgba(224, 231, 255, 0.78)';
+            dibujarEstrella(ctx, 8.5, -8.5, 4, 2.8 + Math.sin(t * 4) * 0.5, 0.9, t);
+            ctx.fill();
+            dibujarEstrella(ctx, -9.2, 8.2, 4, 2.4 + Math.cos(t * 3.5) * 0.5, 0.8, -t);
+            ctx.fill();
+            ctx.beginPath();
+            arcSeguro(ctx, 10.5, 6.2, 1.15);
+            arcSeguro(ctx, -3.2, -13, 1);
+            ctx.fill();
+        } else if (palId === 'aurora') {
+            ctx.strokeStyle = 'rgba(165, 243, 252, 0.42)';
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-13, 7);
+            ctx.quadraticCurveTo(0, -1 + Math.sin(t * 2.5) * 1.4, 13, -7);
+            ctx.stroke();
+        } else if (palId === 'oro_vivo') {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+            dibujarEstrella(ctx, 9.2, -8.8, 4, 3.6 + Math.sin(t * 4.5) * 0.6, 1.1, t * 0.7);
+            ctx.fill();
+        } else if (palId === 'obsidiana') {
+            ctx.strokeStyle = 'rgba(255, 132, 25, 0.78)';
+            ctx.lineWidth = 1.9;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            arcSeguro(ctx, 0, 0, 15.8, 0.16 * Math.PI, 0.84 * Math.PI);
+            ctx.stroke();
+        } else if (palId === 'rubi' || palId === 'esmeralda') {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+            ctx.beginPath();
+            ctx.moveTo(0, -15.5);
+            ctx.lineTo(12.5, -3);
+            ctx.lineTo(6.5, -13);
+            ctx.closePath();
+            ctx.fill();
+        } else if (palId === 'coral' || palId === 'amatista') {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+            ctx.beginPath();
+            arcSeguro(ctx, 10.5, -6.5, 1.8);
+            arcSeguro(ctx, -11.2, 6.2, 1.5);
+            ctx.fill();
+        }
     }
 
     function dibujarChispin(ctx, x, y, opts, t) {
@@ -1626,21 +2377,84 @@
             ctx.restore();
         }
 
-        // Anillo luminoso bajo el jugador local (con destello extra si está en racha ×3+)
+        // Anillo cooperativo sutil bajo aliados enlazados, marca de compañero seguido y distintivo de estilo Nv.5
+        if (!opts.esYo && !muerto) {
+            if (opts.seguido) {
+                ctx.strokeStyle = 'rgba(253, 224, 71, 0.84)';
+                ctx.lineWidth = 2.2;
+                ctx.beginPath();
+                ellipseSeguro(ctx, 0, 17, 25 + Math.sin(t * 6 + idNum) * 1.2, 10.6);
+                ctx.stroke();
+            } else if (opts.enEquipo) {
+                ctx.strokeStyle = 'rgba(45, 212, 197, 0.56)';
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ellipseSeguro(ctx, 0, 17, 23 + Math.sin(t * 5 + idNum) * 1.1, 9.6);
+                ctx.stroke();
+            }
+            if (opts.estilo === 'cazador') {
+                ctx.fillStyle = '#ff8419';
+                dibujarEstrella(ctx, -20, 17, 4, 3.6, 1.4, t * 1.8);
+                ctx.fill();
+            } else if (opts.estilo === 'guardian') {
+                ctx.strokeStyle = 'rgba(52, 211, 153, 0.72)';
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ellipseSeguro(ctx, 0, 17, 21, 8.8, 0, 0.16 * Math.PI, 0.84 * Math.PI);
+                ctx.stroke();
+            } else if (opts.estilo === 'explorador') {
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
+                ctx.lineWidth = 1.6;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(-23, 15.2);
+                ctx.lineTo(-19, 17);
+                ctx.lineTo(-23, 18.8);
+                ctx.stroke();
+            }
+        }
+
+        // Anillo luminoso bajo el jugador local (con emblema sutil por estilo Nv.5 y destello de racha ×3+)
         if (opts.esYo && !muerto) {
             const colAnillo = opts.estilo === 'guardian'
-                ? 'rgba(52, 211, 153, 0.65)'
+                ? 'rgba(52, 211, 153, 0.7)'
                 : opts.estilo === 'explorador'
-                    ? 'rgba(56, 189, 248, 0.65)'
-                    : 'rgba(255, 132, 25, 0.62)';
+                    ? 'rgba(56, 189, 248, 0.7)'
+                    : 'rgba(255, 132, 25, 0.66)';
             ctx.strokeStyle = colAnillo;
             ctx.lineWidth = 2.2;
             ctx.beginPath();
             ellipseSeguro(ctx, 0, 17, 22, 9.2);
             ctx.stroke();
 
+            if (opts.estilo === 'cazador') {
+                ctx.fillStyle = '#ff8419';
+                dibujarEstrella(ctx, -22, 17, 4, 4.2, 1.6, t * 2);
+                ctx.fill();
+                dibujarEstrella(ctx, 22, 17, 4, 4.2, 1.6, -t * 2);
+                ctx.fill();
+            } else if (opts.estilo === 'guardian') {
+                ctx.strokeStyle = 'rgba(110, 231, 183, 0.55)';
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ellipseSeguro(ctx, 0, 17, 25.5, 10.6, 0, 0.18 * Math.PI, 0.82 * Math.PI);
+                ctx.stroke();
+            } else if (opts.estilo === 'explorador') {
+                ctx.strokeStyle = 'rgba(125, 211, 252, 0.75)';
+                ctx.lineWidth = 1.8;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(-25, 15);
+                ctx.lineTo(-20, 17);
+                ctx.lineTo(-25, 19);
+                ctx.moveTo(25, 15);
+                ctx.lineTo(20, 17);
+                ctx.lineTo(25, 19);
+                ctx.stroke();
+            }
+
             if (opts.combo >= 3) {
-                ctx.strokeStyle = opts.combo >= 5 ? 'rgba(253, 224, 71, 0.84)' : 'rgba(255, 159, 67, 0.68)';
+                ctx.strokeStyle = opts.combo >= 5 ? 'rgba(253, 224, 71, 0.86)' : 'rgba(255, 159, 67, 0.7)';
                 ctx.lineWidth = opts.combo >= 5 ? 2.4 : 1.8;
                 ctx.beginPath();
                 ellipseSeguro(ctx, 0, 17, 25 + Math.sin(t * 9) * 1.5, 10.6);
@@ -1656,12 +2470,23 @@
             }
         }
 
-        // Sombra en el suelo (se contrae suavemente al saltar)
+        // Sombra en el suelo (se contrae suavemente al saltar) + nubecita de polvo al correr
         const sEsc = muerto ? 0.85 : 1 - rebote * 0.025;
         ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
         ctx.beginPath();
         ellipseSeguro(ctx, 0, 17.5, 17.5 * sEsc, 7.2 * sEsc);
         ctx.fill();
+
+        if (!muerto && !impulso && mov > 0.28) {
+            const polvoFase = (pasoFase * 0.5) % Math.PI;
+            const polvoEsc = Math.sin(polvoFase);
+            if (polvoEsc > 0.15) {
+                ctx.fillStyle = `rgba(226, 232, 240, ${(0.24 * polvoEsc).toFixed(2)})`;
+                ctx.beginPath();
+                arcSeguro(ctx, -dirX * 15, 17 - dirY * 6, 3.6 * polvoEsc);
+                ctx.fill();
+            }
+        }
 
         // Estela de impulso direccional
         if (impulso) {
@@ -1688,37 +2513,79 @@
         ctx.save();
         ctx.translate(0, rebote);
         if (muerto) ctx.globalAlpha = 0.48;
-        else if (inmune && Math.floor(t * 14) % 2 === 0) ctx.globalAlpha = 0.72;
+        else if (inmune && Math.floor(t * 14) % 2 === 0) ctx.globalAlpha = 0.78;
 
         dibujarAura(ctx, auraId, t);
+
+        // Burbuja protectora sutil durante inmunidad de reaparición
+        if (inmune && !muerto) {
+            ctx.strokeStyle = 'rgba(153, 246, 228, 0.56)';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            arcSeguro(ctx, 0, 0, 24.5 + Math.sin(t * 8) * 1.1);
+            ctx.stroke();
+        }
 
         // Patitas flotantes animadas al caminar
         if (!muerto && !impulso) {
             const pasoIzq = mov > 0.12 ? Math.sin(pasoFase) * 3.2 : 0;
             const pasoDer = mov > 0.12 ? -Math.sin(pasoFase) * 3.2 : 0;
             ctx.fillStyle = pal.hex2;
+            ctx.strokeStyle = '#0c1324';
+            ctx.lineWidth = 1.4;
             ctx.beginPath();
-            ellipseSeguro(ctx, -7.5, 16.5 + pasoIzq, 4.4, 3.1);
-            ellipseSeguro(ctx, 7.5, 16.5 + pasoDer, 4.4, 3.1);
+            ellipseSeguro(ctx, -7.5, 16.5 + pasoIzq, 4.6, 3.2);
             ctx.fill();
+            ctx.stroke();
+            ctx.beginPath();
+            ellipseSeguro(ctx, 7.5, 16.5 + pasoDer, 4.6, 3.2);
+            ctx.fill();
+            ctx.stroke();
         }
 
-        // Squash & stretch sutil que da vida y elasticidad al Chispín
+        // Squash & stretch con ligera inclinación al correr para darle vida y elasticidad
         const estira = impulso ? 0.1 : Math.sin(pasoFase) * (mov > 0.15 ? 0.055 : 0.025);
+        const contento = Boolean(opts.emoteTexto) && !muerto && !afk;
         ctx.save();
+        ctx.rotate(dirX * (impulso ? 0.14 : mov * 0.075));
         ctx.scale(1 + estira, 1 - estira * 0.85);
 
-        // Orejitas / chispitas superiores con interior luminoso
+        // Orejitas / chispitas superiores que reaccionan a la emoción (caen un poco con poca vida, se yerguen al saludar)
+        const orejaEmoc = pocaVida ? -0.18 : (contento || impulso || opts.combo >= 3) ? 0.12 : 0;
+        const orejaMov = Math.sin(pasoFase) * (mov > 0.15 ? 0.12 : 0.04) + orejaEmoc;
         ctx.fillStyle = pal.hex2;
+        ctx.strokeStyle = '#0c1324';
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ellipseSeguro(ctx, -11.5, -13.5, 6.2, 8.6, -0.46);
-        ellipseSeguro(ctx, 11.5, -13.5, 6.2, 8.6, 0.46);
+        ellipseSeguro(ctx, -11.6, -13.6, 6.4, 9.1, -0.46 - orejaMov);
         ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ellipseSeguro(ctx, 11.6, -13.6, 6.4, 9.1, 0.46 + orejaMov);
+        ctx.fill();
+        ctx.stroke();
         ctx.fillStyle = pal.brillo;
         ctx.beginPath();
-        ellipseSeguro(ctx, -11, -13.2, 2.6, 4.4, -0.46);
-        ellipseSeguro(ctx, 11, -13.2, 2.6, 4.4, 0.46);
+        ellipseSeguro(ctx, -11.1, -13.3, 2.8, 4.7, -0.46 - orejaMov);
+        ellipseSeguro(ctx, 11.1, -13.3, 2.8, 4.7, 0.46 + orejaMov);
         ctx.fill();
+
+        // Manitos adorables que acompañan el paso, el impulso o los emotes
+        if (!muerto) {
+            const brazoMov = mov > 0.12 ? Math.sin(pasoFase) * 2.8 : Math.sin(t * 3 + idNum) * 0.8;
+            const manoY = contento || impulso ? -0.5 : pocaVida ? 6.2 : 4.2;
+            ctx.fillStyle = pal.hex;
+            ctx.strokeStyle = '#0c1324';
+            ctx.lineWidth = 1.7;
+            ctx.beginPath();
+            ellipseSeguro(ctx, -19.2, manoY - brazoMov, 3.8, 3, contento ? 0.5 : -0.35);
+            ctx.fill();
+            ctx.stroke();
+            ctx.beginPath();
+            ellipseSeguro(ctx, 19.2, manoY + brazoMov, 3.8, 3, contento ? -0.5 : 0.35);
+            ctx.fill();
+            ctx.stroke();
+        }
 
         // Cuerpo redondeado con sombreado 3D suave (gradiente cacheado por paleta)
         ctx.fillStyle = gradRadialCache(
@@ -1736,27 +2603,40 @@
         ctx.fill();
         ctx.stroke();
 
-        // Aro interno sutil del color oscuro y pancita suave
+        // Pancita suave y luz de borde inferior para volumen tipo figura coleccionable
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+        ctx.beginPath();
+        ellipseSeguro(ctx, 0, 9.6, 10.6, 5.8);
+        ctx.fill();
+
         ctx.strokeStyle = pal.hex2;
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         arcSeguro(ctx, 0, 0, 17.6);
         ctx.stroke();
 
-        // Brillo superior estilo caramelo
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+        ctx.lineWidth = 1.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        arcSeguro(ctx, 0, 0, 16.4, 0.22 * Math.PI, 0.78 * Math.PI);
+        ctx.stroke();
+
+        // Brillo superior estilo caramelo + acabado propio por paleta
+        dibujarPatronPiel(ctx, pal.id, t);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
         ctx.beginPath();
         ellipseSeguro(ctx, -6.5, -9, 6.5, 3.6, -0.42);
         ctx.fill();
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
         ctx.beginPath();
         arcSeguro(ctx, -11.2, -5.8, 1.5);
         ctx.fill();
 
-        // Rostro con mirada direccional, rubor y parpadeo natural
+        // Rostro con mirada direccional, rubor, parpadeo y emociones expresivas
         const miraX = dirX * 2.6;
         const miraY = dirY * 1.6;
-        const parpadea = !muerto && !impulso && !afk && ((t + idNum * 1.37) % 4.1 > 3.95);
+        const parpadea = !muerto && !impulso && !afk && !contento && ((t + idNum * 1.37) % 4.1 > 3.95);
 
         if (muerto) {
             ctx.strokeStyle = '#0f172a';
@@ -1787,79 +2667,115 @@
             ctx.fill();
         } else {
             // Mejillas rosadas tiernas
-            ctx.fillStyle = 'rgba(255, 130, 165, 0.36)';
+            ctx.fillStyle = contento || opts.combo >= 3 ? 'rgba(255, 118, 158, 0.48)' : 'rgba(255, 130, 165, 0.38)';
             ctx.beginPath();
-            ellipseSeguro(ctx, -10.5 + miraX * 0.7, 3.4 + miraY * 0.6, 3.4, 2);
-            ellipseSeguro(ctx, 10.5 + miraX * 0.7, 3.4 + miraY * 0.6, 3.4, 2);
+            ellipseSeguro(ctx, -10.5 + miraX * 0.7, 3.4 + miraY * 0.6, 3.6, 2.1);
+            ellipseSeguro(ctx, 10.5 + miraX * 0.7, 3.4 + miraY * 0.6, 3.6, 2.1);
             ctx.fill();
 
-            if (parpadea) {
+            if (contento) {
+                // Ojos felices curvados (^ ^) y sonrisa alegre al lanzar emote
                 ctx.strokeStyle = '#0f172a';
-                ctx.lineWidth = 2.1;
+                ctx.lineWidth = 2.3;
                 ctx.lineCap = 'round';
                 ctx.beginPath();
-                arcSeguro(ctx, -6 + miraX, 0 + miraY, 3.3, Math.PI * 1.15, Math.PI * 1.85);
+                arcSeguro(ctx, -6 + miraX, 0.6 + miraY, 3.5, Math.PI * 1.12, Math.PI * 1.88);
                 ctx.stroke();
                 ctx.beginPath();
-                arcSeguro(ctx, 6 + miraX, 0 + miraY, 3.3, Math.PI * 1.15, Math.PI * 1.85);
+                arcSeguro(ctx, 6 + miraX, 0.6 + miraY, 3.5, Math.PI * 1.12, Math.PI * 1.88);
                 ctx.stroke();
-            } else {
-                // Ojos grandes y brillantes
                 ctx.fillStyle = '#0f172a';
                 ctx.beginPath();
-                ellipseSeguro(ctx, -6 + miraX, -1 + miraY, 3.3, 4.3);
-                ellipseSeguro(ctx, 6 + miraX, -1 + miraY, 3.3, 4.3);
+                arcSeguro(ctx, miraX, 3.8 + miraY, 3.8, 0, Math.PI);
                 ctx.fill();
-
-                ctx.fillStyle = '#ffffff';
+                ctx.fillStyle = '#fb7185';
                 ctx.beginPath();
-                arcSeguro(ctx, -7.1 + miraX, -2.7 + miraY, 1.45);
-                arcSeguro(ctx, 4.9 + miraX, -2.7 + miraY, 1.45);
-                ctx.fill();
-
-                ctx.fillStyle = opts.combo >= 3 ? '#fef08a' : 'rgba(255, 255, 255, 0.7)';
-                ctx.beginPath();
-                arcSeguro(ctx, -4.9 + miraX, 1.1 + miraY, 0.85);
-                arcSeguro(ctx, 7.1 + miraX, 1.1 + miraY, 0.85);
-                ctx.fill();
-            }
-
-            // Cejas expresivas en impulso o poca vida
-            if (impulso) {
-                ctx.strokeStyle = '#0f172a';
-                ctx.lineWidth = 2;
-                ctx.lineCap = 'round';
-                ctx.beginPath();
-                ctx.moveTo(-9.5 + miraX, -6.5 + miraY);
-                ctx.lineTo(-3 + miraX, -4.5 + miraY);
-                ctx.moveTo(9.5 + miraX, -6.5 + miraY);
-                ctx.lineTo(3 + miraX, -4.5 + miraY);
-                ctx.stroke();
-                // Boca entusiasmada
-                ctx.fillStyle = '#0f172a';
-                ctx.beginPath();
-                arcSeguro(ctx, miraX, 4.2 + miraY, 3.2, 0, Math.PI);
-                ctx.fill();
-            } else if (pocaVida) {
-                ctx.strokeStyle = '#0f172a';
-                ctx.lineWidth = 1.7;
-                ctx.beginPath();
-                arcSeguro(ctx, miraX, 7.2 + miraY, 3, Math.PI * 1.2, Math.PI * 1.8);
-                ctx.stroke();
-                // Gotita de sudor
-                ctx.fillStyle = '#7dd3fc';
-                ctx.beginPath();
-                ctx.moveTo(13, -8);
-                ctx.quadraticCurveTo(15.6, -4.5, 13, -3.2);
-                ctx.quadraticCurveTo(10.4, -4.5, 13, -8);
+                ellipseSeguro(ctx, miraX, 6.2 + miraY, 2, 1.1);
                 ctx.fill();
             } else {
-                ctx.strokeStyle = '#0f172a';
-                ctx.lineWidth = 1.8;
-                ctx.lineCap = 'round';
-                ctx.beginPath();
-                arcSeguro(ctx, miraX, 3.6 + miraY, 3.5, 0.16 * Math.PI, 0.84 * Math.PI);
-                ctx.stroke();
+                if (parpadea) {
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 2.1;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    arcSeguro(ctx, -6 + miraX, 0 + miraY, 3.3, Math.PI * 1.15, Math.PI * 1.85);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    arcSeguro(ctx, 6 + miraX, 0 + miraY, 3.3, Math.PI * 1.15, Math.PI * 1.85);
+                    ctx.stroke();
+                } else {
+                    // Ojos grandes y expresivos con iris inferior luminoso (y destello estelar en racha ×3+)
+                    ctx.fillStyle = '#0f172a';
+                    ctx.beginPath();
+                    ellipseSeguro(ctx, -6 + miraX, -1 + miraY, 3.35, 4.35);
+                    ellipseSeguro(ctx, 6 + miraX, -1 + miraY, 3.35, 4.35);
+                    ctx.fill();
+
+                    // Media luna luminosa de iris en la parte baja del ojo
+                    ctx.fillStyle = pal.brillo;
+                    ctx.beginPath();
+                    ellipseSeguro(ctx, -5.6 + miraX, 1.7 + miraY, 2.0, 1.05);
+                    ellipseSeguro(ctx, 6.4 + miraX, 1.7 + miraY, 2.0, 1.05);
+                    ctx.fill();
+
+                    if (opts.combo >= 3) {
+                        ctx.fillStyle = '#fef08a';
+                        dibujarEstrella(ctx, -6.4 + miraX, -2.1 + miraY, 4, 2.2, 0.8, t * 2);
+                        ctx.fill();
+                        dibujarEstrella(ctx, 5.6 + miraX, -2.1 + miraY, 4, 2.2, 0.8, -t * 2);
+                        ctx.fill();
+                    } else {
+                        ctx.fillStyle = '#ffffff';
+                        ctx.beginPath();
+                        arcSeguro(ctx, -7.1 + miraX, -2.7 + miraY, 1.45);
+                        arcSeguro(ctx, 4.9 + miraX, -2.7 + miraY, 1.45);
+                        ctx.fill();
+                    }
+
+                    ctx.fillStyle = opts.combo >= 3 ? '#fde047' : 'rgba(255, 255, 255, 0.72)';
+                    ctx.beginPath();
+                    arcSeguro(ctx, -4.9 + miraX, 0.7 + miraY, 0.75);
+                    arcSeguro(ctx, 7.1 + miraX, 0.7 + miraY, 0.75);
+                    ctx.fill();
+                }
+
+                // Cejas expresivas en impulso o poca vida
+                if (impulso) {
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 2;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(-9.5 + miraX, -6.5 + miraY);
+                    ctx.lineTo(-3 + miraX, -4.5 + miraY);
+                    ctx.moveTo(9.5 + miraX, -6.5 + miraY);
+                    ctx.lineTo(3 + miraX, -4.5 + miraY);
+                    ctx.stroke();
+                    // Boca entusiasmada
+                    ctx.fillStyle = '#0f172a';
+                    ctx.beginPath();
+                    arcSeguro(ctx, miraX, 4.2 + miraY, 3.2, 0, Math.PI);
+                    ctx.fill();
+                } else if (pocaVida) {
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 1.7;
+                    ctx.beginPath();
+                    arcSeguro(ctx, miraX, 7.2 + miraY, 3, Math.PI * 1.2, Math.PI * 1.8);
+                    ctx.stroke();
+                    // Gotita de sudor
+                    ctx.fillStyle = '#7dd3fc';
+                    ctx.beginPath();
+                    ctx.moveTo(13, -8);
+                    ctx.quadraticCurveTo(15.6, -4.5, 13, -3.2);
+                    ctx.quadraticCurveTo(10.4, -4.5, 13, -8);
+                    ctx.fill();
+                } else {
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 1.8;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    arcSeguro(ctx, miraX, 3.6 + miraY, 3.5, 0.16 * Math.PI, 0.84 * Math.PI);
+                    ctx.stroke();
+                }
             }
         }
 
@@ -1867,6 +2783,16 @@
 
         dibujarSombrero(ctx, sombreroId, t);
         dibujarMascota(ctx, mascotaId, t);
+
+        // Estrellitas mareadas girando sobre el Chispín cuando cae (KO)
+        if (muerto) {
+            ctx.fillStyle = '#fde047';
+            for (let k = 0; k < 2; k++) {
+                const aM = t * 4.2 + k * Math.PI;
+                dibujarEstrella(ctx, Math.cos(aM) * 14, -23 + Math.sin(aM) * 4, 4, 4, 1.6, aM);
+                ctx.fill();
+            }
+        }
 
         // Zzz flotantes en modo descanso
         if (afk && !muerto) {
@@ -1880,31 +2806,43 @@
 
         ctx.restore();
 
-        // Etiqueta de nombre con borde sutil
+        // Etiqueta de nombre con borde sutil (o marco dorado si sigues a este compañero)
         if (opts.apodo) {
             const apodoLimpio = textoSeguroCanvas(opts.apodo, 16);
             const texto = opts.nivel ? `${apodoLimpio} · ${opts.nivel}` : apodoLimpio;
+            const esSeg = !opts.esYo && Boolean(opts.seguido);
             dibujarPastillaTexto(
                 ctx, 0, 24, texto,
                 '700 11px system-ui, -apple-system, sans-serif',
                 12, 16.5, 7,
-                opts.esYo ? 'rgba(255, 132, 25, 0.94)' : 'rgba(11, 14, 23, 0.78)',
-                opts.esYo ? 'rgba(254, 240, 138, 0.65)' : 'rgba(255, 255, 255, 0.16)',
-                opts.esYo ? '#140b03' : '#f4f6fb',
-                11.5, 1
+                opts.esYo ? 'rgba(255, 132, 25, 0.94)' : esSeg ? 'rgba(11, 14, 23, 0.9)' : 'rgba(11, 14, 23, 0.78)',
+                opts.esYo ? 'rgba(254, 240, 138, 0.65)' : esSeg ? 'rgba(253, 224, 71, 0.85)' : 'rgba(255, 255, 255, 0.16)',
+                opts.esYo ? '#140b03' : esSeg ? '#fef08a' : '#f4f6fb',
+                11.5, esSeg ? 1.3 : 1
             );
         }
 
-        // Cuenta atrás clara sobre el Chispín cuando está reapareciendo
+        // Cuenta atrás clara sobre el Chispín cuando está reapareciendo, o aviso de rescate sobre un aliado caído
         if (muerto && opts.koSeg > 0) {
             dibujarPastillaTexto(
                 ctx, 0, -46, `Reaparece en ${opts.koSeg}s`,
                 '800 10.5px system-ui, -apple-system, sans-serif',
                 14, 18, 8, 'rgba(11, 14, 23, 0.9)', '#fb7185', '#ffe4e6', 12.5, 1.2
             );
+        } else if (!opts.esYo && muerto && opts.puedeRescatar) {
+            const pulsoR = 1 + Math.sin(t * 7 + idNum) * 0.08;
+            ctx.save();
+            ctx.translate(0, -44);
+            ctx.scale(pulsoR, pulsoR);
+            dibujarPastillaTexto(
+                ctx, 0, -9, '+ RESCATAR',
+                '800 10px system-ui, -apple-system, sans-serif',
+                14, 18, 8, 'rgba(6, 78, 59, 0.94)', '#34d399', '#d1fae5', 12.5, 1.4
+            );
+            ctx.restore();
         }
 
-        // Barra de vida redondeada
+        // Barra de vida redondeada (+ señal de apoyo si un aliado cercano necesita curación)
         if (opts.hp !== undefined && opts.mhp && opts.hp < opts.mhp && !muerto) {
             const pct = Math.max(0, Math.min(1, opts.hp / opts.mhp));
             ctx.fillStyle = 'rgba(8, 12, 22, 0.74)';
@@ -1915,16 +2853,44 @@
                 rectRedondeado(ctx, -18, -33, Math.max(3, 36 * pct), 4, 2);
                 ctx.fill();
             }
+            if (!opts.esYo && opts.necesitaCura) {
+                const pulsoC = 1 + Math.sin(t * 7 + idNum) * 0.12;
+                ctx.save();
+                ctx.translate(25, -31);
+                ctx.scale(pulsoC, pulsoC);
+                ctx.fillStyle = 'rgba(6, 78, 59, 0.92)';
+                ctx.strokeStyle = '#34d399';
+                ctx.lineWidth = 1.4;
+                ctx.beginPath();
+                arcSeguro(ctx, 0, 0, 6.2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.strokeStyle = '#a7f3d0';
+                ctx.lineWidth = 1.8;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(-3, 0);
+                ctx.lineTo(3, 0);
+                ctx.moveTo(0, -3);
+                ctx.lineTo(0, 3);
+                ctx.stroke();
+                ctx.restore();
+            }
         }
 
-        // Burbuja de emote estilo cómic con colita
+        // Burbuja de emote estilo cómic con colita y borde según intención
         if (opts.emoteTexto) {
             const emLimpio = textoSeguroCanvas(opts.emoteTexto, 24);
+            const bordeEm = opts.emoteTono === 'alerta'
+                ? '#fb7185'
+                : opts.emoteTono === 'jefe'
+                    ? '#fbbf24'
+                    : '#2dd4c5';
             ctx.textAlign = 'center';
             const w = medirTexto(ctx, '800 12px system-ui, -apple-system, sans-serif', emLimpio) + 18;
             ctx.fillStyle = '#ffffff';
-            ctx.strokeStyle = '#2dd4c5';
-            ctx.lineWidth = 1.6;
+            ctx.strokeStyle = bordeEm;
+            ctx.lineWidth = 1.8;
             rectRedondeado(ctx, -w / 2, -59, w, 23, 11);
             ctx.fill();
             ctx.stroke();
@@ -1962,12 +2928,40 @@
         ctx.translate(0, bob);
 
         if (tipoIdx === 0) {
-            // BRUMITA: espíritu travieso de bruma violeta con falda ondulada y cuernitos
+            // BRUMITA: espíritu travieso de bruma violeta con cuernitos, runa frontal, cejas y doble colmillo
             const onda = Math.sin(t * 7 + x * 0.05) * 2;
-            ctx.fillStyle = 'rgba(139, 92, 246, 0.2)';
+            const estB = Math.sin(t * 5.2 + x * 0.04) * 0.04;
+            ctx.scale(1 + estB, 1 - estB);
+            ctx.fillStyle = 'rgba(139, 92, 246, 0.22)';
             ctx.beginPath();
-            arcSeguro(ctx, 0, 0, 22);
+            arcSeguro(ctx, 0, 0, 22.5);
             ctx.fill();
+
+            // Volutas laterales de bruma
+            ctx.fillStyle = 'rgba(167, 139, 250, 0.45)';
+            ctx.beginPath();
+            arcSeguro(ctx, -18, 4 + onda * 0.6, 3.4);
+            arcSeguro(ctx, 18, 2 - onda * 0.6, 2.8);
+            ctx.fill();
+
+            // Cuernitos picarones
+            ctx.fillStyle = '#4c1d95';
+            ctx.strokeStyle = '#ddd6fe';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(-11, -13);
+            ctx.lineTo(-15, -21.5);
+            ctx.lineTo(-4.5, -16.5);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(11, -13);
+            ctx.lineTo(15, -21.5);
+            ctx.lineTo(4.5, -16.5);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
 
             ctx.fillStyle = gradRadialCache(ctx, 'm:0', -4, -6, 3, 0, 0, 19, [[0, '#a78bfa'], [0.55, '#6d28d9'], [1, '#3b0764']], '#6d28d9');
             ctx.strokeStyle = '#ddd6fe';
@@ -1982,42 +2976,89 @@
             ctx.fill();
             ctx.stroke();
 
-            // Ojos dorados pícaros y colmillito
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+            ctx.beginPath();
+            ellipseSeguro(ctx, -5.5, -10.5, 5, 2.6, -0.35);
+            ctx.fill();
+
+            // Runa luminosa en la frente y cejas traviesas
+            ctx.fillStyle = '#c4b5fd';
+            dibujarEstrella(ctx, 0, -10.5, 4, 3.2, 1.2, 0);
+            ctx.fill();
+
+            // Ojos dorados pícaros y sonrisa con dos colmillitos
             ctx.fillStyle = '#fde047';
             ctx.beginPath();
-            ellipseSeguro(ctx, -5.5, -2.5, 3.2, 3.8, -0.2);
-            ellipseSeguro(ctx, 5.5, -2.5, 3.2, 3.8, 0.2);
+            ellipseSeguro(ctx, -5.5, -2.5, 3.3, 3.9, -0.22);
+            ellipseSeguro(ctx, 5.5, -2.5, 3.3, 3.9, 0.22);
             ctx.fill();
             ctx.fillStyle = '#3b0764';
             ctx.beginPath();
-            arcSeguro(ctx, -5, -2, 1.3);
-            arcSeguro(ctx, 5, -2, 1.3);
+            arcSeguro(ctx, -5, -2, 1.35);
+            arcSeguro(ctx, 5, -2, 1.35);
             ctx.fill();
             ctx.fillStyle = '#ffffff';
             ctx.beginPath();
-            ctx.moveTo(-3.5, 4);
-            ctx.lineTo(-1.5, 7.2);
-            ctx.lineTo(0.5, 4);
+            arcSeguro(ctx, -5.8, -3.4, 0.7);
+            arcSeguro(ctx, 4.2, -3.4, 0.7);
+            ctx.fill();
+            ctx.strokeStyle = '#2e1065';
+            ctx.lineWidth = 1.6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-9, -7);
+            ctx.lineTo(-3, -5.2);
+            ctx.moveTo(9, -7);
+            ctx.lineTo(3, -5.2);
+            ctx.stroke();
+            ctx.strokeStyle = '#1e1b4b';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            arcSeguro(ctx, 0, 3.2, 5.2, 0.12 * Math.PI, 0.88 * Math.PI);
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(-4, 4.6);
+            ctx.lineTo(-2.2, 8);
+            ctx.lineTo(-0.6, 5.2);
+            ctx.moveTo(4, 4.6);
+            ctx.lineTo(2.2, 7.6);
+            ctx.lineTo(0.8, 5.2);
             ctx.closePath();
             ctx.fill();
         } else if (tipoIdx === 1) {
-            // ESPINO: erizo acorazado giratorio que arde al cargar embestida
+            // ESPINO: erizo acorazado giratorio con púas aceradas, vibración al cargar y remaches
             if (cargando) {
+                ctx.translate(Math.sin(t * 46) * 1.4, Math.cos(t * 42) * 1.1);
                 ctx.fillStyle = 'rgba(251, 146, 60, 0.28)';
                 ctx.beginPath();
                 arcSeguro(ctx, 0, 0, 30 + Math.sin(t * 20) * 2.5);
                 ctx.fill();
+                ctx.strokeStyle = 'rgba(253, 224, 71, 0.78)';
+                ctx.lineWidth = 1.8;
+                ctx.setLineDash(DASH_7_5);
+                ctx.beginPath();
+                arcSeguro(ctx, 0, 0, 27.5);
+                ctx.stroke();
+                ctx.setLineDash(DASH_VACIO);
             }
             ctx.save();
             ctx.rotate(t * (cargando ? 12 : activo ? 9.5 : 1.7));
             for (let i = 0; i < 8; i++) {
                 ctx.rotate(Math.PI / 4);
-                const largo = i % 2 === 0 ? (cargando ? 29 : 25.5) : 21;
-                ctx.fillStyle = cargando ? '#fb923c' : i % 2 === 0 ? '#9f1239' : '#e11d48';
+                const largo = i % 2 === 0 ? (cargando ? 29.5 : activo ? 27.5 : 26) : 21.5;
+                ctx.fillStyle = cargando ? '#fb923c' : activo ? '#f97316' : i % 2 === 0 ? '#9f1239' : '#e11d48';
                 ctx.beginPath();
-                ctx.moveTo(15, -4.5);
+                ctx.moveTo(15, -4.6);
                 ctx.lineTo(largo, 0);
-                ctx.lineTo(15, 4.5);
+                ctx.lineTo(15, 4.6);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = cargando || activo ? '#fef08a' : 'rgba(255, 228, 230, 0.58)';
+                ctx.beginPath();
+                ctx.moveTo(largo - 6.5, -1.7);
+                ctx.lineTo(largo, 0);
+                ctx.lineTo(largo - 6.5, 1.7);
                 ctx.closePath();
                 ctx.fill();
             }
@@ -2035,30 +3076,52 @@
             ctx.fill();
             ctx.stroke();
 
-            // Ojos furiosos con ceño
-            ctx.fillStyle = '#fff1f2';
+            // Placa frontal y remaches metálicos de coraza
+            ctx.strokeStyle = cargando ? 'rgba(254, 240, 138, 0.56)' : 'rgba(255, 228, 230, 0.28)';
+            ctx.lineWidth = 1.4;
             ctx.beginPath();
-            ctx.moveTo(-9, -4);
+            arcSeguro(ctx, 0, 0, 13.4, Math.PI * 1.15, Math.PI * 1.85);
+            ctx.stroke();
+            ctx.fillStyle = cargando ? '#fef08a' : 'rgba(255, 228, 230, 0.45)';
+            ctx.beginPath();
+            arcSeguro(ctx, -10.5, -9, 1.3);
+            arcSeguro(ctx, 0, -12.6, 1.3);
+            arcSeguro(ctx, 10.5, -9, 1.3);
+            ctx.fill();
+
+            // Ojos furiosos con ceño intenso y boca tensa
+            ctx.fillStyle = cargando ? '#fef08a' : '#fff1f2';
+            ctx.beginPath();
+            ctx.moveTo(-9.5, -4.5);
             ctx.lineTo(-2, -1.5);
-            ctx.lineTo(-2, 2.5);
-            ctx.lineTo(-9, 2.5);
+            ctx.lineTo(-2, 2.6);
+            ctx.lineTo(-9.5, 2.6);
             ctx.closePath();
-            ctx.moveTo(9, -4);
+            ctx.moveTo(9.5, -4.5);
             ctx.lineTo(2, -1.5);
-            ctx.lineTo(2, 2.5);
-            ctx.lineTo(9, 2.5);
+            ctx.lineTo(2, 2.6);
+            ctx.lineTo(9.5, 2.6);
             ctx.closePath();
             ctx.fill();
             ctx.fillStyle = '#0f172a';
             ctx.beginPath();
-            arcSeguro(ctx, -4.5, 0.4, 1.3);
-            arcSeguro(ctx, 4.5, 0.4, 1.3);
+            arcSeguro(ctx, -4.5, 0.4, 1.35);
+            arcSeguro(ctx, 4.5, 0.4, 1.35);
             ctx.fill();
-        } else if (tipoIdx === 2) {
-            // VÓRTICE: orbe arcano con doble anillo rúnico y ojo luminoso
-            ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+            ctx.strokeStyle = '#1f0812';
+            ctx.lineWidth = 1.6;
             ctx.beginPath();
-            arcSeguro(ctx, 0, 0, 24);
+            ctx.moveTo(-5, 7);
+            ctx.lineTo(-2, 5.4);
+            ctx.lineTo(0, 7);
+            ctx.lineTo(2, 5.4);
+            ctx.lineTo(5, 7);
+            ctx.stroke();
+        } else if (tipoIdx === 2) {
+            // VÓRTICE: reliquia arcana con anillo rúnico, 3 gemas orbitantes, párpados esculpidos y ojo vivo
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.18)';
+            ctx.beginPath();
+            arcSeguro(ctx, 0, 0, 24.5);
             ctx.fill();
 
             ctx.save();
@@ -2069,11 +3132,21 @@
             ctx.beginPath();
             arcSeguro(ctx, 0, 0, 21);
             ctx.stroke();
+            ctx.setLineDash(DASH_VACIO);
+            // Tres cristales rúnicos orbitando
+            ctx.fillStyle = '#bae6fd';
+            for (let i = 0; i < 3; i++) {
+                const a = (i * Math.PI * 2) / 3;
+                const rx = Math.cos(a) * 23;
+                const ry = Math.sin(a) * 23;
+                dibujarEstrella(ctx, rx, ry, 4, 4.2, 1.7, a);
+                ctx.fill();
+            }
             ctx.restore();
 
             ctx.save();
             ctx.rotate(t * 1.9);
-            ctx.strokeStyle = 'rgba(45, 212, 197, 0.6)';
+            ctx.strokeStyle = 'rgba(45, 212, 197, 0.65)';
             ctx.lineWidth = 1.6;
             ctx.beginPath();
             for (let i = 0; i < 4; i++) {
@@ -2092,36 +3165,75 @@
             ctx.fill();
             ctx.stroke();
 
-            // Ojo arcano pulsante
-            const pulsoOjo = 5.4 + Math.sin(t * 6) * 0.8;
+            // Párpados arcanos curvos enmarcando el ojo
+            ctx.strokeStyle = 'rgba(125, 211, 252, 0.52)';
+            ctx.lineWidth = 1.6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-10.5, 0);
+            ctx.quadraticCurveTo(0, -10.5, 10.5, 0);
+            ctx.moveTo(-10.5, 0);
+            ctx.quadraticCurveTo(0, 10.5, 10.5, 0);
+            ctx.stroke();
+
+            // Ojo arcano con halo cian, pupila vertical viva que escanea y destello de lente
+            const pulsoOjo = 5.6 + Math.sin(t * 6) * 0.7;
+            const escOjo = Math.sin(t * 2.2 + x * 0.03) * 1.6;
             ctx.fillStyle = '#fb7185';
             ctx.beginPath();
-            arcSeguro(ctx, 0, 0, pulsoOjo);
+            arcSeguro(ctx, escOjo * 0.5, 0, pulsoOjo);
             ctx.fill();
             ctx.fillStyle = '#fff1f2';
             ctx.beginPath();
-            ellipseSeguro(ctx, 0, 0, 1.8, pulsoOjo * 0.72);
+            ellipseSeguro(ctx, escOjo, 0, 1.85, pulsoOjo * 0.78);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            arcSeguro(ctx, escOjo * 0.5 - 2.3, -2.3, 1.3);
             ctx.fill();
         } else if (tipoIdx === 3) {
-            // CENTINELA: gólem acorazado con hombreras y grietas incandescentes
+            // CENTINELA: gólem acorazado con cresta, hombreras rúnicas y puños flotantes cargables
             if (cargando) {
-                ctx.fillStyle = 'rgba(253, 224, 71, 0.22)';
+                ctx.fillStyle = 'rgba(253, 224, 71, 0.24)';
                 ctx.beginPath();
-                arcSeguro(ctx, 0, 0, 35 + Math.sin(t * 18) * 3);
+                arcSeguro(ctx, 0, 0, 36 + Math.sin(t * 18) * 3);
                 ctx.fill();
+                ctx.strokeStyle = 'rgba(254, 240, 138, 0.7)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                arcSeguro(ctx, 0, 0, 31 + Math.sin(t * 16) * 2);
+                ctx.stroke();
             }
-            // Hombreras pesadas
+            // Hombreras pesadas con ranura energética
             ctx.fillStyle = cargando ? '#9a3412' : '#1e293b';
             ctx.strokeStyle = cargando ? '#fde047' : '#ff8419';
             ctx.lineWidth = 2;
-            rectRedondeado(ctx, -30, -14, 10, 22, 5);
+            rectRedondeado(ctx, -30, -14, 10, 20, 5);
             ctx.fill();
             ctx.stroke();
-            rectRedondeado(ctx, 20, -14, 10, 22, 5);
+            rectRedondeado(ctx, 20, -14, 10, 20, 5);
             ctx.fill();
             ctx.stroke();
+            ctx.fillStyle = cargando ? '#fef08a' : '#fb923c';
+            ctx.fillRect(-27.5, -8, 5, 2.4);
+            ctx.fillRect(22.5, -8, 5, 2.4);
 
-            // Cuerpo acorazado
+            // Puños flotantes con nudillos que se alzan ardientes al cargar el golpe en área
+            const punoY = cargando ? -8 + Math.sin(t * 16) * 2.5 : 11 + Math.sin(t * 4) * 1.8;
+            ctx.fillStyle = cargando ? '#ea580c' : '#334155';
+            ctx.strokeStyle = cargando ? '#fef08a' : '#fb923c';
+            ctx.lineWidth = 1.8;
+            rectRedondeado(ctx, -32, punoY, 9.5, 11, 4);
+            ctx.fill();
+            ctx.stroke();
+            rectRedondeado(ctx, 22.5, punoY, 9.5, 11, 4);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = cargando ? '#ffffff' : 'rgba(253, 186, 116, 0.72)';
+            ctx.fillRect(-30, punoY + 7.2, 5.5, 1.8);
+            ctx.fillRect(24.5, punoY + 7.2, 5.5, 1.8);
+
+            // Cuerpo acorazado con bisel superior y cresta
             ctx.fillStyle = gradLinealCache(
                 ctx, cargando ? 'm:3c' : 'm:3', 0, -22, 0, 22,
                 cargando ? [[0, '#9a3412'], [1, '#431407']] : [[0, '#475569'], [1, '#1e293b']],
@@ -2133,6 +3245,22 @@
             ctx.fill();
             ctx.stroke();
 
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(-14, -18.5);
+            ctx.lineTo(14, -18.5);
+            ctx.stroke();
+
+            // Cresta frontal
+            ctx.fillStyle = cargando ? '#fde047' : '#ff8419';
+            ctx.beginPath();
+            ctx.moveTo(-7, -22);
+            ctx.lineTo(0, -28.5);
+            ctx.lineTo(7, -22);
+            ctx.closePath();
+            ctx.fill();
+
             // Visor oscuro y ojos ardientes
             ctx.fillStyle = '#0f172a';
             rectRedondeado(ctx, -16, -10, 32, 12, 4);
@@ -2142,36 +3270,44 @@
             ctx.fill();
             rectRedondeado(ctx, 3, -7, 9, 6, 2);
             ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(-10.5, -5.5, 3, 2);
+            ctx.fillRect(4.5, -5.5, 3, 2);
 
             // Runa energética en el pecho
-            ctx.fillStyle = cargando ? '#fde047' : 'rgba(255, 132, 25, 0.72)';
-            dibujarEstrella(ctx, 0, 10, 4, 6.5, 2.8, 0);
+            ctx.fillStyle = cargando ? '#fde047' : 'rgba(255, 132, 25, 0.82)';
+            dibujarEstrella(ctx, 0, 10.5, 4, 7.2, 3, cargando ? t * 4 : 0);
             ctx.fill();
         } else {
-            // PRISMA TRAVIESO: gema alada brillante con aura de tesoro
-            const brillo = 0.24 + Math.sin(t * 9) * 0.09;
+            // PRISMA TRAVIESO: gema alada brillante con alas de hada cristalina, talla interna y guiño pícaro
+            const brillo = 0.26 + Math.sin(t * 9) * 0.09;
             ctx.fillStyle = `rgba(253, 224, 71, ${brillo.toFixed(2)})`;
             ctx.beginPath();
-            arcSeguro(ctx, 0, 0, 27);
+            arcSeguro(ctx, 0, 0, 27.5);
             ctx.fill();
 
-            // Alas cristalinas dobles aleteando rápido
+            // Alas cristalinas dobles aleteando rápido con nervadura luminosa
             const aleteo = Math.sin(t * 18) * 5.2;
-            ctx.fillStyle = 'rgba(103, 232, 249, 0.88)';
+            ctx.fillStyle = 'rgba(103, 232, 249, 0.9)';
             ctx.strokeStyle = '#e0f2fe';
             ctx.lineWidth = 1.2;
             ctx.beginPath();
-            ellipseSeguro(ctx, -15, -5 + aleteo * 0.45, 9, 4.8, -0.52);
-            ellipseSeguro(ctx, 15, -5 - aleteo * 0.45, 9, 4.8, 0.52);
+            ellipseSeguro(ctx, -15.5, -5 + aleteo * 0.45, 9.5, 5, -0.52);
+            ellipseSeguro(ctx, 15.5, -5 - aleteo * 0.45, 9.5, 5, 0.52);
             ctx.fill();
             ctx.stroke();
-            ctx.fillStyle = 'rgba(196, 181, 253, 0.8)';
+            ctx.fillStyle = 'rgba(196, 181, 253, 0.85)';
             ctx.beginPath();
-            ellipseSeguro(ctx, -12, 3 - aleteo * 0.3, 6, 3.2, 0.4);
-            ellipseSeguro(ctx, 12, 3 + aleteo * 0.3, 6, 3.2, -0.4);
+            ellipseSeguro(ctx, -12, 3.2 - aleteo * 0.3, 6.2, 3.4, 0.4);
+            ellipseSeguro(ctx, 12, 3.2 + aleteo * 0.3, 6.2, 3.4, -0.4);
             ctx.fill();
 
-            // Cuerpo gema facetado
+            // Coronita destellante sobre la punta
+            ctx.fillStyle = '#fef9c3';
+            dibujarEstrella(ctx, 0, -21.5, 4, 4.4, 1.6, t * 2);
+            ctx.fill();
+
+            // Cuerpo gema facetado con líneas de talla brillante
             ctx.fillStyle = gradLinealCache(ctx, 'm:4', -12, -16, 12, 16, [[0, '#fef08a'], [0.5, '#fbbf24'], [1, '#d97706']], '#fbbf24');
             ctx.strokeStyle = '#fef9c3';
             ctx.lineWidth = 2;
@@ -2184,36 +3320,55 @@
             ctx.fill();
             ctx.stroke();
 
-            // Faceta de luz izquierda
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+            // Faceta de luz izquierda y corte interno tipo diamante
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.48)';
             ctx.beginPath();
             ctx.moveTo(0, -17);
             ctx.lineTo(-12.2, -1);
             ctx.lineTo(0, 3);
             ctx.closePath();
             ctx.fill();
+            ctx.strokeStyle = 'rgba(254, 249, 195, 0.45)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(-12.2, -1);
+            ctx.lineTo(12.2, -1);
+            ctx.moveTo(0, -17);
+            ctx.lineTo(0, 16);
+            ctx.stroke();
 
-            // Carita pícara
+            // Mejillas rosadas y carita pícara
+            ctx.fillStyle = 'rgba(251, 113, 133, 0.5)';
+            ctx.beginPath();
+            ellipseSeguro(ctx, -7.2, 1.5, 2.2, 1.3);
+            ellipseSeguro(ctx, 7.2, 1.5, 2.2, 1.3);
+            ctx.fill();
             ctx.fillStyle = '#140b03';
             ctx.beginPath();
             arcSeguro(ctx, -4.2, -1.5, 2.2);
-            arcSeguro(ctx, 4.2, -1.5, 2.2);
             ctx.fill();
             ctx.fillStyle = '#ffffff';
             ctx.beginPath();
             arcSeguro(ctx, -4.8, -2.3, 0.8);
-            arcSeguro(ctx, 3.6, -2.3, 0.8);
             ctx.fill();
+            // Guiño travieso en el ojo derecho
             ctx.strokeStyle = '#140b03';
-            ctx.lineWidth = 1.5;
+            ctx.lineWidth = 1.8;
+            ctx.lineCap = 'round';
             ctx.beginPath();
-            arcSeguro(ctx, 0, 2, 3, 0.1 * Math.PI, 0.9 * Math.PI);
+            arcSeguro(ctx, 4.2, -1.2, 2.4, Math.PI * 1.15, Math.PI * 1.85);
+            ctx.stroke();
+            ctx.beginPath();
+            arcSeguro(ctx, 0, 2, 3.2, 0.1 * Math.PI, 0.9 * Math.PI);
             ctx.stroke();
 
-            // Chispita orbitando
+            // Dos chispitas orbitando
             const angP = t * 4.2;
             ctx.fillStyle = '#ffffff';
-            dibujarEstrella(ctx, Math.cos(angP) * 20, Math.sin(angP) * 16, 4, 4, 1.3, angP);
+            dibujarEstrella(ctx, Math.cos(angP) * 20.5, Math.sin(angP) * 16, 4, 4, 1.3, angP);
+            ctx.fill();
+            ctx.fillStyle = '#67e8f9';
+            dibujarEstrella(ctx, Math.cos(angP + Math.PI) * 19, Math.sin(angP + Math.PI) * 15, 4, 3.2, 1.1, -angP);
             ctx.fill();
         }
         ctx.restore();
@@ -2270,11 +3425,49 @@
             ctx.stroke();
         }
 
-        // Halo de presencia
+        // Halo de presencia + aureola solar andina (Dorado) o arcos de eclipse (Umbral) detrás del Coloso
         ctx.fillStyle = dorado ? 'rgba(251, 191, 36, 0.22)' : furia ? 'rgba(244, 63, 94, 0.22)' : 'rgba(139, 92, 246, 0.2)';
         ctx.beginPath();
         arcSeguro(ctx, 0, 0, 78);
         ctx.fill();
+
+        if (dorado) {
+            ctx.save();
+            ctx.rotate(t * 0.35);
+            ctx.strokeStyle = 'rgba(254, 240, 138, 0.55)';
+            ctx.lineWidth = 2.4;
+            for (let i = 0; i < 8; i++) {
+                const a = (i * Math.PI) / 4;
+                ctx.beginPath();
+                ctx.moveTo(Math.cos(a) * 60, Math.sin(a) * 60);
+                ctx.lineTo(Math.cos(a) * 76, Math.sin(a) * 76);
+                ctx.stroke();
+            }
+            ctx.restore();
+        } else {
+            ctx.strokeStyle = furia ? 'rgba(251, 113, 133, 0.52)' : 'rgba(167, 139, 250, 0.46)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            arcSeguro(ctx, 0, -6, 68, Math.PI * 1.12, Math.PI * 1.88);
+            ctx.stroke();
+        }
+
+        // Estelas de poder cuando el Coloso embiste
+        if (embiste) {
+            ctx.strokeStyle = dorado ? 'rgba(254, 240, 138, 0.72)' : 'rgba(251, 113, 133, 0.72)';
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-78, -26);
+            ctx.lineTo(-96, -34);
+            ctx.moveTo(78, -26);
+            ctx.lineTo(96, -34);
+            ctx.moveTo(-74, 26);
+            ctx.lineTo(-94, 32);
+            ctx.moveTo(74, 26);
+            ctx.lineTo(94, 32);
+            ctx.stroke();
+        }
 
         // Monolitos cristalinos orbitando al Coloso
         const numFrag = furia ? 6 : 4;
@@ -2306,8 +3499,18 @@
             ctx.restore();
         }
 
-        // Hombreras flotantes del Coloso
+        // Hombreras, guanteletes flotantes y conductos energéticos desde el núcleo
         const bobHom = Math.sin(t * 4) * 3;
+        const cierraGarra = cargando ? -5 : 0;
+        ctx.strokeStyle = cargando ? 'rgba(255, 255, 255, 0.65)' : dorado ? 'rgba(253, 224, 71, 0.45)' : 'rgba(251, 113, 133, 0.45)';
+        ctx.lineWidth = cargando ? 2.8 : 2;
+        ctx.beginPath();
+        for (const lado of [-1, 1]) {
+            ctx.moveTo(lado * 34, 12);
+            ctx.lineTo(lado * (60 + cierraGarra), 26 - bobHom * 0.9);
+        }
+        ctx.stroke();
+
         ctx.fillStyle = dorado ? '#92400e' : '#1e1b4b';
         ctx.strokeStyle = dorado ? '#fde047' : '#fb7185';
         ctx.lineWidth = 2.6;
@@ -2315,8 +3518,20 @@
             ctx.beginPath();
             ctx.moveTo(lado * 48, -26 + bobHom);
             ctx.lineTo(lado * 68, -12 + bobHom);
-            ctx.lineTo(lado * 60, 18 + bobHom);
-            ctx.lineTo(lado * 46, 12 + bobHom);
+            ctx.lineTo(lado * 60, 16 + bobHom);
+            ctx.lineTo(lado * 46, 10 + bobHom);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Guanteletes flotantes inferiores
+            const gx = lado * (64 + cierraGarra);
+            const gy = 28 - bobHom * 0.9;
+            ctx.beginPath();
+            ctx.moveTo(gx - lado * 9, gy - 10);
+            ctx.lineTo(gx + lado * 11, gy - 4);
+            ctx.lineTo(gx + lado * 7, gy + 12);
+            ctx.lineTo(gx - lado * 8, gy + 9);
             ctx.closePath();
             ctx.fill();
             ctx.stroke();
@@ -2391,17 +3606,29 @@
             ctx.fill();
         }
 
-        // Núcleo energético giratorio
+        // Núcleo energético giratorio y máscara/rejilla expresiva
         const rNuc = cargando ? 19 : 15.5;
         ctx.fillStyle = cargando ? '#ffffff' : dorado ? '#2dd4c5' : '#fb7185';
         ctx.beginPath();
-        arcSeguro(ctx, 0, 10, rNuc);
+        arcSeguro(ctx, 0, 11, rNuc);
         ctx.fill();
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-        dibujarEstrella(ctx, 0, 10, 4, rNuc * 0.85, rNuc * 0.34, t * (cargando ? 5 : 1.6));
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+        dibujarEstrella(ctx, 0, 11, 4, rNuc * 0.85, rNuc * 0.34, t * (cargando ? 5 : 1.6));
         ctx.fill();
 
-        // Ojos imponentes con placas de ceño
+        // Ranura energética bajo los ojos (brilla con fuerza en furia/carga)
+        ctx.strokeStyle = cargando ? '#ffffff' : dorado ? '#fef08a' : furia ? '#fb7185' : 'rgba(196, 181, 253, 0.55)';
+        ctx.lineWidth = furia || cargando ? 2.8 : 2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-22, -2);
+        ctx.lineTo(-10, 2);
+        ctx.lineTo(0, -1);
+        ctx.lineTo(10, 2);
+        ctx.lineTo(22, -2);
+        ctx.stroke();
+
+        // Ojos imponentes con placas de ceño articuladas y pupila brillante
         ctx.fillStyle = dorado ? '#fef08a' : '#ffffff';
         ctx.beginPath();
         ellipseSeguro(ctx, -20, -14, 10.5, 6.2, furia ? 0.3 : -0.15);
@@ -2412,6 +3639,21 @@
         arcSeguro(ctx, -19, -13.5, 3.2);
         arcSeguro(ctx, 19, -13.5, 3.2);
         ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        arcSeguro(ctx, -20.6, -15, 1.3);
+        arcSeguro(ctx, 17.4, -15, 1.3);
+        ctx.fill();
+        // Placas blindadas de ceño que se fruncen en Fase 2
+        ctx.strokeStyle = dorado ? '#78350f' : '#0f172a';
+        ctx.lineWidth = furia ? 4.4 : 3.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-31, furia ? -25 : -22);
+        ctx.lineTo(-9, furia ? -16 : -19);
+        ctx.moveTo(31, furia ? -25 : -22);
+        ctx.lineTo(9, furia ? -16 : -19);
+        ctx.stroke();
 
         ctx.restore();
     }
@@ -2420,7 +3662,7 @@
         if (!Number.isFinite(x) || !Number.isFinite(y)) return;
         const mag = Math.hypot(vx || 0, vy || 0);
         const col = dorado ? '#fde047' : '#fb7185';
-        const halo = dorado ? 'rgba(253, 224, 71, 0.32)' : 'rgba(251, 113, 133, 0.32)';
+        const halo = dorado ? 'rgba(253, 224, 71, 0.34)' : 'rgba(251, 113, 133, 0.34)';
 
         ctx.save();
         ctx.translate(x, y);
@@ -2431,17 +3673,31 @@
             ctx.rotate(ang);
             ctx.fillStyle = halo;
             ctx.beginPath();
-            ctx.moveTo(4, -5);
-            ctx.lineTo(-18, 0);
-            ctx.lineTo(4, 5);
+            ctx.moveTo(4, -6);
+            ctx.lineTo(-22, 0);
+            ctx.lineTo(4, 6);
             ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = dorado ? 'rgba(254, 249, 195, 0.72)' : 'rgba(255, 228, 230, 0.7)';
+            ctx.beginPath();
+            ctx.moveTo(3, -2.6);
+            ctx.lineTo(-13, 0);
+            ctx.lineTo(3, 2.6);
+            ctx.closePath();
+            ctx.fill();
+            // Chispitas en espiral siguiendo la estela del proyectil
+            const esp = Math.sin(t * 22) * 3.8;
+            ctx.fillStyle = dorado ? '#fef08a' : '#fecdd3';
+            ctx.beginPath();
+            arcSeguro(ctx, -14, esp, 1.8);
+            arcSeguro(ctx, -21, -esp * 0.7, 1.3);
             ctx.fill();
             ctx.restore();
         }
 
         ctx.fillStyle = halo;
         ctx.beginPath();
-        arcSeguro(ctx, 0, 0, 11.5 + Math.sin(t * 14) * 1.2);
+        arcSeguro(ctx, 0, 0, 12 + Math.sin(t * 14) * 1.2);
         ctx.fill();
 
         ctx.fillStyle = col;
@@ -2453,17 +3709,17 @@
         ctx.stroke();
 
         ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        arcSeguro(ctx, -1.6, -1.6, 2.4);
+        dibujarEstrella(ctx, 0, 0, 4, 5.2, 1.8, t * 5);
         ctx.fill();
 
         ctx.restore();
     }
 
-    function dibujarDestelloZona(ctx, x, y, colorHex, segRestantes, t) {
+    function dibujarDestelloZona(ctx, x, y, colorHex, segRestantes, t, equipo = 0) {
         if (!Number.isFinite(x) || !Number.isFinite(y)) return;
         const tiempo = Number.isFinite(t) ? t : 0;
         const col = colorSeguro(colorHex);
+        const eqNum = Math.max(0, Math.floor(Number(equipo) || 0));
         const pulso = Math.sin(tiempo * 4) * 6;
         const rExt = Math.max(40, 154 + pulso);
 
@@ -2501,10 +3757,26 @@
         ctx.stroke();
         ctx.restore();
 
-        // Baliza central giratoria (estrella radiante + núcleo)
+        // Baliza central giratoria (estrella radiante + 4 flechas guía hacia el centro)
+        ctx.save();
+        ctx.rotate(tiempo * 0.55);
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.58)';
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        const rChev = Math.max(46, rExt - 14);
+        for (let i = 0; i < 4; i++) {
+            ctx.rotate(Math.PI / 2);
+            ctx.beginPath();
+            ctx.moveTo(rChev + 7, -6);
+            ctx.lineTo(rChev, 0);
+            ctx.lineTo(rChev + 7, 6);
+            ctx.stroke();
+        }
+        ctx.restore();
+
         ctx.save();
         ctx.rotate(tiempo * 1.15);
-        ctx.fillStyle = 'rgba(253, 224, 71, 0.36)';
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.38)';
         ctx.strokeStyle = '#fef08a';
         ctx.lineWidth = 2;
         dibujarEstrella(ctx, 0, 0, 4, 30, 11, 0);
@@ -2524,13 +3796,21 @@
             ctx.fill();
         }
 
-        // Etiqueta compacta con tiempo restante
+        // Etiqueta compacta con tiempo restante y bono en equipo si hay 2+ dentro
         const seg = Math.max(0, Math.floor(Number(segRestantes) || 0));
-        const etiqueta = seg > 0 ? `DESTELLO · ${seg}s` : 'DESTELLO';
+        const eqTxt = eqNum >= 2 ? ` ×${eqNum}` : '';
+        const etiqueta = seg > 0 ? `DESTELLO${eqTxt} · ${seg}s` : `DESTELLO${eqTxt}`;
+        if (eqNum >= 2) {
+            ctx.strokeStyle = 'rgba(45, 212, 197, 0.62)';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            arcSeguro(ctx, 0, 0, Math.max(20, rExt - 10));
+            ctx.stroke();
+        }
         dibujarPastillaTexto(
             ctx, 0, 36, etiqueta,
             '800 11px system-ui, -apple-system, sans-serif',
-            16, 19, 8, 'rgba(11, 14, 23, 0.88)', '#fde047', '#fef08a', 13, 1.3
+            16, 19, 8, 'rgba(11, 14, 23, 0.88)', eqNum >= 2 ? '#2dd4c5' : '#fde047', eqNum >= 2 ? '#ccfbf1' : '#fef08a', 13, 1.3
         );
 
         ctx.restore();
@@ -2641,6 +3921,26 @@
         );
     }
 
+    function dibujarIndicadorAliados(ctx, ancho, alto, camX, camY, ax, ay, etiqueta = 'EQUIPO', colorHex = '#2dd4c5', escala = 1, hudAbajo = 72, t = 0) {
+        const col = colorSeguro(colorHex, '#2dd4c5');
+        const colTxt = col === '#34d399' ? '#a7f3d0' : col === '#fbbf24' ? '#fef08a' : '#ccfbf1';
+        dibujarIndicadorObjetivo(
+            ctx,
+            ancho,
+            alto,
+            camX,
+            camY,
+            ax,
+            ay,
+            col,
+            colTxt,
+            textoSeguroCanvas(etiqueta || 'EQUIPO', 14),
+            escala,
+            hudAbajo,
+            t
+        );
+    }
+
     function dibujarBaseMinimapa(g, cx, cy, r, enVivo, radMapa) {
         const esc = (r - 3) / radMapa;
         // Primera llamada a arc: siempre el círculo principal del minimapa (radio exacto)
@@ -2660,13 +3960,38 @@
         g.fillStyle = 'rgba(56, 189, 248, 0.14)';
         g.fillRect(cx, cy, r, r);
         if (typeof g.moveTo === 'function' && typeof g.lineTo === 'function') {
-            g.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+            g.strokeStyle = 'rgba(255, 255, 255, 0.11)';
             g.lineWidth = 0.8;
             g.beginPath();
             g.moveTo(cx - r, cy);
             g.lineTo(cx + r, cy);
             g.moveTo(cx, cy - r);
             g.lineTo(cx, cy + r);
+            g.stroke();
+
+            // Senderos diagonales sutiles y marcas cardinales en el borde del radar (sin llamadas extra a arc)
+            g.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+            g.lineWidth = 0.8;
+            const dIni = Math.max(4, 260 * esc);
+            const dFin = Math.max(dIni + 2, r * 0.68);
+            g.beginPath();
+            for (const cam of CAMINOS_ZONAS) {
+                g.moveTo(cx + cam.dx * dIni, cy + cam.dy * dIni);
+                g.lineTo(cx + cam.dx * dFin, cy + cam.dy * dFin);
+            }
+            g.stroke();
+
+            g.strokeStyle = enVivo ? 'rgba(254, 240, 138, 0.58)' : 'rgba(153, 246, 228, 0.52)';
+            g.lineWidth = 1.2;
+            g.beginPath();
+            g.moveTo(cx, cy - r + 1);
+            g.lineTo(cx, cy - r + 4.5);
+            g.moveTo(cx, cy + r - 1);
+            g.lineTo(cx, cy + r - 4.5);
+            g.moveTo(cx - r + 1, cy);
+            g.lineTo(cx - r + 4.5, cy);
+            g.moveTo(cx + r - 1, cy);
+            g.lineTo(cx + r - 4.5, cy);
             g.stroke();
         }
         g.restore();
@@ -2709,10 +4034,10 @@
         return cacheMinimapa;
     }
 
-    function dibujarMinimapa(ctx, ancho, alto, radioMapa, yo, remotos, monstruos, jefe, enVivo, hudAbajo = 72, t = 0, destello = null, margenDer = 0, lejanos = null) {
+    function dibujarMinimapa(ctx, ancho, alto, radioMapa, yo, remotos, monstruos, jefe, enVivo, hudAbajo = 72, t = 0, destello = null, margenDer = 0, lejanos = null, emotePings = null, seguidoPos = null) {
         const radMapa = Math.max(100, Number(radioMapa) || 1150);
         const ladoMenor = Math.min(ancho, alto);
-        const r = ladoMenor < 340 || ancho < 420 ? 25 : ancho < 640 ? 32 : 39;
+        const r = ladoMenor < 340 || ancho < 420 ? 25 : alto < 440 ? 30 : ancho < 640 ? 32 : 39;
         const cx = ancho - r - 8 - Math.max(0, Number(margenDer) || 0);
         const cy = Math.max(46, hudAbajo) + r + 2;
         if (cy + r > alto - 76) return;
@@ -2757,6 +4082,33 @@
             }
         }
 
+        if (Array.isArray(emotePings) && emotePings.length > 0) {
+            const rPing = 3.2 + ((t * 5) % 3.2);
+            ctx.lineWidth = 1.3;
+            for (let i = 0; i < emotePings.length; i++) {
+                const ep = emotePings[i];
+                if (!ep || !Number.isFinite(ep[0]) || !Number.isFinite(ep[1])) continue;
+                ctx.strokeStyle = ep[2] ? '#fbbf24' : '#99f6e4';
+                ctx.beginPath();
+                arcSeguro(ctx, cx + ep[0] * esc, cy + ep[1] * esc, rPing);
+                ctx.stroke();
+            }
+        }
+
+        if (Array.isArray(seguidoPos) && Number.isFinite(seguidoPos[0]) && Number.isFinite(seguidoPos[1])) {
+            const sx = cx + seguidoPos[0] * esc;
+            const sy = cy + seguidoPos[1] * esc;
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            arcSeguro(ctx, sx, sy, Math.max(2.6, 3.8 + Math.sin(t * 6) * 0.6));
+            ctx.stroke();
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            arcSeguro(ctx, sx, sy, 2.3);
+            ctx.fill();
+        }
+
         if (destello && Number.isFinite(destello.x) && Number.isFinite(destello.y)) {
             const rD = 3.5 + Math.sin(t * 6) * 0.8;
             ctx.strokeStyle = '#fde047';
@@ -2794,25 +4146,40 @@
         if (!joy || !joy.activo) return;
         ctx.save();
 
-        // Base translúcida del joystick con guías direccionales
+        // Base translúcida del joystick con anillo interior y guías direccionales
         ctx.beginPath();
         arcSeguro(ctx, joy.origenX, joy.origenY, joy.radio);
-        ctx.fillStyle = 'rgba(11, 16, 30, 0.34)';
+        ctx.fillStyle = 'rgba(11, 16, 30, 0.36)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(45, 212, 197, 0.58)';
+        ctx.strokeStyle = 'rgba(45, 212, 197, 0.62)';
         ctx.lineWidth = 2;
         ctx.stroke();
 
-        ctx.fillStyle = 'rgba(153, 246, 228, 0.42)';
+        ctx.beginPath();
+        arcSeguro(ctx, joy.origenX, joy.origenY, Math.max(8, joy.radio * 0.56));
+        ctx.strokeStyle = 'rgba(153, 246, 228, 0.18)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(153, 246, 228, 0.52)';
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = 'round';
         for (let i = 0; i < 4; i++) {
             const a = (i * Math.PI) / 2;
+            const dG = joy.radio - 7;
+            ctx.save();
+            ctx.translate(joy.origenX + Math.cos(a) * dG, joy.origenY + Math.sin(a) * dG);
+            ctx.rotate(a);
             ctx.beginPath();
-            arcSeguro(ctx, joy.origenX + Math.cos(a) * (joy.radio - 8), joy.origenY + Math.sin(a) * (joy.radio - 8), 2.2);
-            ctx.fill();
+            ctx.moveTo(-3, -3);
+            ctx.lineTo(1.5, 0);
+            ctx.lineTo(-3, 3);
+            ctx.stroke();
+            ctx.restore();
         }
 
         // Línea de tensión sutil entre centro y pulgar
-        ctx.strokeStyle = 'rgba(45, 212, 197, 0.36)';
+        ctx.strokeStyle = 'rgba(45, 212, 197, 0.38)';
         ctx.lineWidth = 3;
         ctx.lineCap = 'round';
         ctx.beginPath();
@@ -2820,7 +4187,7 @@
         ctx.lineTo(joy.puntaX, joy.puntaY);
         ctx.stroke();
 
-        // Botón del pulgar con volumen (gradiente cacheado en coordenadas locales)
+        // Botón del pulgar con volumen y brillo caramelo (gradiente cacheado en coordenadas locales)
         ctx.translate(joy.puntaX, joy.puntaY);
         ctx.beginPath();
         arcSeguro(ctx, 0, 0, 22);
@@ -2829,13 +4196,17 @@
             'joy:thumb',
             -5, -5, 3,
             0, 0, 22,
-            [[0, 'rgba(153, 246, 228, 0.92)'], [0.65, 'rgba(45, 212, 197, 0.8)'], [1, 'rgba(15, 118, 110, 0.82)']],
+            [[0, 'rgba(153, 246, 228, 0.94)'], [0.65, 'rgba(45, 212, 197, 0.82)'], [1, 'rgba(15, 118, 110, 0.84)']],
             'rgba(45, 212, 197, 0.78)'
         );
         ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.62)';
         ctx.lineWidth = 1.6;
         ctx.stroke();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.beginPath();
+        ellipseSeguro(ctx, -6, -7, 5, 2.6, -0.5);
+        ctx.fill();
 
         ctx.restore();
     }
@@ -2848,20 +4219,43 @@
         const h = canvas.height || 96;
         ctx.clearRect(0, 0, w, h);
 
-        // Destello suave de escenario detrás del Chispín
+        // Escenario celeste en miniatura con pedestal luminoso detrás del Chispín
         const cx = w / 2;
-        const cy = h / 2 + 6;
+        const cy = h / 2 + 5;
         const rHalo = Math.min(w, h) * 0.48;
         ctx.fillStyle = gradRadialCache(
             ctx, `prev:${Math.round(cx)}:${Math.round(cy)}:${Math.round(rHalo)}`, cx, cy, 4, cx, cy, rHalo,
-            [[0, 'rgba(45, 212, 197, 0.2)'], [0.65, 'rgba(255, 132, 25, 0.08)'], [1, 'rgba(15, 23, 42, 0)']],
+            [[0, 'rgba(45, 212, 197, 0.24)'], [0.65, 'rgba(255, 132, 25, 0.1)'], [1, 'rgba(15, 23, 42, 0)']],
             'rgba(45, 212, 197, 0.1)'
         );
         ctx.beginPath();
         arcSeguro(ctx, cx, cy, Math.min(w, h) * 0.46);
         ctx.fill();
 
-        const escala = Math.min(w, h) / 88;
+        // Estrellitas sutiles en el fondo del escaparate
+        const tiempo = Number.isFinite(t) ? t : 0;
+        ctx.fillStyle = 'rgba(254, 240, 138, 0.62)';
+        dibujarEstrella(ctx, w * 0.19, h * 0.24, 4, 3.2 + Math.sin(tiempo * 3.2) * 0.7, 1.1, tiempo * 0.5);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(153, 246, 228, 0.65)';
+        dibujarEstrella(ctx, w * 0.82, h * 0.27, 4, 2.8 + Math.cos(tiempo * 2.8) * 0.6, 1, -tiempo * 0.4);
+        ctx.fill();
+
+        // Pedestal luminoso doble bajo los pies del Chispín
+        const esc = Math.max(0.85, Math.min(1.3, Math.min(w, h) / 88));
+        ctx.fillStyle = 'rgba(45, 212, 197, 0.16)';
+        ctx.strokeStyle = 'rgba(45, 212, 197, 0.56)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ellipseSeguro(ctx, cx, cy + 20 * esc, 26 * esc, 9.5 * esc);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.34)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ellipseSeguro(ctx, cx, cy + 20 * esc, 18 * esc, 6.2 * esc);
+        ctx.stroke();
+
         dibujarChispin(
             ctx,
             cx,
@@ -2873,9 +4267,9 @@
                 auraIdx: indiceDe(AURAS, equipado.aura || 'ninguna'),
                 mascotaIdx: indiceDe(MASCOTAS, equipado.mascota || 'ninguna'),
                 flags: 0,
-                escala: Math.max(0.85, Math.min(1.3, escala)),
+                escala: esc,
             },
-            t
+            tiempo
         );
     }
 
@@ -2906,22 +4300,41 @@
         }
 
         if (cat === 'sombrero') {
-            ctx.scale(0.86, 0.86);
+            ctx.scale(0.84, 0.84);
             ctx.translate(0, 14);
-            // Silueta suave de referencia debajo del sombrero
+            // Silueta tierna de Chispín debajo del sombrero para que se entienda al instante
             ctx.fillStyle = 'rgba(148, 163, 184, 0.24)';
             ctx.beginPath();
-            arcSeguro(ctx, 0, 0, 15);
+            ellipseSeguro(ctx, -9, -10.5, 4.4, 6.2, -0.45);
+            ellipseSeguro(ctx, 9, -10.5, 4.4, 6.2, 0.45);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.32)';
+            ctx.beginPath();
+            arcSeguro(ctx, 0, 0, 14.5);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+            ctx.beginPath();
+            arcSeguro(ctx, -4.6, -0.5, 1.8);
+            arcSeguro(ctx, 4.6, -0.5, 1.8);
             ctx.fill();
             dibujarSombrero(ctx, id, t);
         } else if (cat === 'aura') {
             ctx.scale(0.54, 0.54);
             dibujarAura(ctx, id, t);
-            ctx.fillStyle = 'rgba(226, 232, 240, 0.25)';
+            ctx.fillStyle = 'rgba(226, 232, 240, 0.26)';
+            ctx.beginPath();
+            ellipseSeguro(ctx, -8, -9.5, 3.8, 5.4, -0.45);
+            ellipseSeguro(ctx, 8, -9.5, 3.8, 5.4, 0.45);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(226, 232, 240, 0.34)';
             ctx.beginPath();
             arcSeguro(ctx, 0, 0, 13);
             ctx.fill();
         } else if (cat === 'mascota') {
+            ctx.fillStyle = 'rgba(253, 224, 71, 0.14)';
+            ctx.beginPath();
+            arcSeguro(ctx, 0, 0, 16);
+            ctx.fill();
             ctx.scale(1.65, 1.65);
             dibujarMascotaForma(ctx, id, t);
         }
@@ -2950,6 +4363,7 @@
         dibujarJefe,
         dibujarIndicadorJefe,
         dibujarIndicadorDestello,
+        dibujarIndicadorAliados,
         dibujarMinimapa,
         dibujarJoystick,
         dibujarPreviewChispin,

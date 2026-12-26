@@ -97,11 +97,18 @@
         });
     }
 
+    function nombrePeriodo(clave) {
+        return (PERIODOS.find(([k]) => k === clave) || ['', clave])[1];
+    }
+
     function seleccionarPeriodo(clave, porUsuario) {
         periodo = clave;
         if (porUsuario) usuarioEligioPeriodo = true;
         sincronizarBotonesPeriodo();
         if (datos) pintar();
+        if (porUsuario && typeof window.iudexAnunciarSr === 'function') {
+            window.iudexAnunciarSr(`Mostrando ranking de ${nombrePeriodo(clave)}.`);
+        }
     }
 
     function pintarRanking(medida) {
@@ -129,10 +136,16 @@
 
             const otro = primerPeriodoConDatos(medida);
             if (otro && otro !== periodo) {
-                const etiquetaOtro = (PERIODOS.find(([k]) => k === otro) || ['', otro])[1];
-                const btnOtro = nodo('button', 'btn btn-secundario btn-compacto puesto-vacio-btn', `Ver ranking de ${etiquetaOtro}`);
+                const btnOtro = nodo('button', 'btn btn-secundario btn-compacto puesto-vacio-btn', `Ver ranking de ${nombrePeriodo(otro)}`);
                 btnOtro.type = 'button';
-                btnOtro.addEventListener('click', () => seleccionarPeriodo(otro, true));
+                btnOtro.addEventListener('click', () => {
+                    seleccionarPeriodo(otro, true);
+                    const contPeriodos = document.getElementById('periodos');
+                    const btnDestino = contPeriodos && contPeriodos.children
+                        ? [...contPeriodos.children].find((b) => b && b.dataset && b.dataset.periodo === otro)
+                        : null;
+                    if (btnDestino && typeof btnDestino.focus === 'function') btnDestino.focus();
+                });
                 li.append(btnOtro);
             }
 
@@ -152,6 +165,7 @@
             const numValor = Number(x.valor) || 0;
             valor.append(
                 document.createTextNode(numValor.toLocaleString('es-BO')),
+                nodo('span', 'sr-only', medida === 'likes' ? ' likes' : ' diamantes'),
                 iconoSvg(idIcono, claseIcono)
             );
             const inicial = ([...(x.nombre || '?')][0] || '?').toUpperCase();
@@ -185,6 +199,7 @@
                 const precio = nodo('span', 'regalo-precio');
                 precio.append(
                     document.createTextNode(numDiamantes.toLocaleString('es-BO')),
+                    nodo('span', 'sr-only', ' diamantes'),
                     iconoSvg('ic-diamante', 'ic-diamante-acento')
                 );
                 li.append(precio);
@@ -247,6 +262,19 @@
         }
     }
 
+    function cancelarEnSegundoPlano() {
+        abortarPeticionActiva();
+        enCurso = false;
+    }
+
+    function refrescarCuandoVisible() {
+        if (document.hidden) {
+            refrescoPendiente = true;
+        } else {
+            traer(true);
+        }
+    }
+
     async function traer(forzar = false) {
         if (!forzar && document.hidden && primerIntentoHecho) return;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
@@ -296,32 +324,16 @@
     setInterval(() => traer(false), 20000);
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
-            abortarPeticionActiva();
-            enCurso = false;
+            cancelarEnSegundoPlano();
         } else {
             const forzarAhora = refrescoPendiente;
             refrescoPendiente = false;
             traer(forzarAhora);
         }
     });
-    window.addEventListener('online', () => {
-        if (document.hidden) {
-            refrescoPendiente = true;
-        } else {
-            traer(true);
-        }
-    });
-    window.addEventListener('pagehide', () => {
-        abortarPeticionActiva();
-        enCurso = false;
-    });
+    window.addEventListener('online', refrescarCuandoVisible);
+    window.addEventListener('pagehide', cancelarEnSegundoPlano);
     window.addEventListener('pageshow', (ev) => {
-        if (ev && ev.persisted) {
-            if (document.hidden) {
-                refrescoPendiente = true;
-            } else {
-                traer(true);
-            }
-        }
+        if (ev && ev.persisted) refrescarCuandoVisible();
     });
 })();

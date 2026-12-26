@@ -32,6 +32,11 @@ const {
     COOLDOWN_CAMBIO_ESTILO_MS,
     CURACION_ALIADO_XP,
     CURACION_ALIADO_CHISPAS,
+    RESCATE_XP,
+    RESCATE_CHISPAS,
+    RESCATE_HP_FRAC,
+    COOLDOWN_RESCATE_MS,
+    COOLDOWN_RESCATADO_MS,
     ESQUIVE_XP,
     ESQUIVE_CHISPAS,
     ESQUIVE_REDUCCION_CD_MS,
@@ -46,6 +51,14 @@ const {
     CRISTAL_VITAL_RADIO_ALIADO,
     DESTELLO_COOP_XP,
     DESTELLO_COOP_CHISPAS,
+    META_EQUIPO_PRIMER_APARICION_MS,
+    META_EQUIPO_PAUSA_MS,
+    META_EQUIPO_DURACION_MS,
+    META_EQUIPO_COOLDOWN_PREMIO_MS,
+    META_EQUIPO_XP,
+    META_EQUIPO_CHISPAS,
+    META_EQUIPO_CURA,
+    METAS_EQUIPO,
     ESTILOS,
     ZONAS,
     ZONAS_LISTA,
@@ -83,11 +96,15 @@ const AURAS_IDX = new Map(ASPECTOS.aura.map((a, i) => [a.id, i]));
 const MASCOTAS_IDX = new Map(ASPECTOS.mascota.map((a, i) => [a.id, i]));
 const MASCOTAS_DEF = new Map(ASPECTOS.mascota.map((a) => [a.id, a.efecto || {}]));
 const MONSTRUO_TIPO_IDX = { brumita: 0, espino: 1, vortice: 2, centinela: 3, prisma: 4 };
+const ESTILOS_IDX = { cazador: 1, guardian: 2, explorador: 3 };
 const ZONAS_EXTERIORES = ZONAS_LISTA.filter((z) => z.id !== 'plaza');
 
 const MAX_JUGADORES_PAQUETE = 36;
 const MAX_CRISTALES_PAQUETE = 48;
 const MAX_EVENTOS_PAQUETE = 44;
+const MAX_EVENTOS_NORMALES = 180;
+const MAX_EVENTOS_TOTALES = 480;
+const EVENTOS_CRITICOS = new Set(['t', 'tl', 'jn', 'ko', 'res', 'lv', 'ms', 'cf', 'rc', 'jko', 'jwin', 'mwin', 'dz', 'dzin', 'dzcoop']);
 const INTERVALO_PAUSA_SNAPSHOT_MS = 2500;
 const INTERVALO_PERFIL_COALESCIDO_MS = 350;
 const DEMORA_PROTECCION_PAUSA_MS = 1500;
@@ -109,6 +126,51 @@ function distancia2(x1, y1, x2, y2) {
     return dx * dx + dy * dy;
 }
 
+const TABLA_MONSTRUOS_ZONA = {
+    bosque: [[[0.56, 'brumita'], [0.78, 'espino'], [0.92, 'vortice']], 'brumita'],
+    forja: [[[0.18, 'brumita'], [0.56, 'espino'], [0.74, 'vortice'], [0.96, 'centinela']], 'centinela'],
+    cima: [[[0.22, 'brumita'], [0.42, 'espino'], [0.78, 'vortice'], [0.86, 'centinela']], 'vortice'],
+    lago: [[[0.42, 'brumita'], [0.62, 'espino'], [0.86, 'vortice'], [0.94, 'centinela']], 'vortice'],
+    plaza: [[[0.40, 'brumita'], [0.68, 'espino'], [0.86, 'vortice'], [0.94, 'centinela']], 'espino'],
+};
+
+function enfriamientoListo(ultimoMs, cdMs, ahoraMs) {
+    return ultimoMs <= 0 || ahoraMs < ultimoMs || (ahoraMs - ultimoMs) >= cdMs;
+}
+
+function mismaIp(a, b) {
+    return Boolean(a && b && a.ipClave && b.ipClave && a.ipClave === b.ipClave);
+}
+
+function registrarIpUnica(ips, claveIp) {
+    if (!claveIp) return true;
+    if (ips.has(claveIp)) return false;
+    ips.add(claveIp);
+    return true;
+}
+
+function filtrarCuracionesVigentes(mapa, ahoraMs) {
+    const vigentes = new Map();
+    if (mapa instanceof Map) {
+        for (const [pid, ts] of mapa.entries()) {
+            if (ahoraMs >= ts && ahoraMs - ts < 6000) vigentes.set(pid, ts);
+        }
+    }
+    return vigentes;
+}
+
+function podarMapaPorEdad(mapa, ahoraMs, edadMaxMs, extraerTs) {
+    if (mapa.size === 0) return;
+    for (const [id, val] of mapa.entries()) {
+        if (ahoraMs - extraerTs(val) > edadMaxMs) mapa.delete(id);
+    }
+    while (mapa.size > MAX_ESTADOS_DESCONEXION) {
+        const k = mapa.keys().next().value;
+        if (k === undefined) break;
+        mapa.delete(k);
+    }
+}
+
 class MundoJuego {
     constructor(almacen, opciones = {}) {
         this.almacen = almacen;
@@ -124,6 +186,7 @@ class MundoJuego {
         // Estado retenido tras desconexion para impedir trampas de reconectar (resetear cooldowns/HP/spawn)
         this.estadoDesconexion = new Map(); // idCuenta -> { hp, muertoHasta, cdImpulsoHasta, ... }
         this.ultimoSembrado = new Map(); // idCuenta -> timestamp ms
+        this.ultimoJoinEv = new Map(); // idCuenta -> timestamp ms (anti-spam de efecto de llegada)
 
         this.sigIdMonstruo = 1;
         this.sigIdCristal = 1;
@@ -137,6 +200,9 @@ class MundoJuego {
         this.destello = null;
         this.proximoDestelloMs = ini + DESTELLO_PRIMER_APARICION_MS;
         this.ultimaZonaDestello = null;
+        this.metaEquipo = null;
+        this.proximaMetaMs = ini + META_EQUIPO_PRIMER_APARICION_MS;
+        this.ultimaMetaId = null;
         this.ultimoSpawnMs = ini;
         this.vacioDesdeMs = ini;
     }
@@ -275,30 +341,22 @@ class MundoJuego {
     }
 
     _podarMapasAuxiliares(ahoraMs) {
-        if (this.estadoDesconexion.size > 0) {
-            for (const [id, est] of this.estadoDesconexion.entries()) {
-                if (ahoraMs - est.desconectadoEn > RETENCION_ESTADO_DESC_MS) {
-                    this.estadoDesconexion.delete(id);
-                }
-            }
-            while (this.estadoDesconexion.size > MAX_ESTADOS_DESCONEXION) {
-                const k = this.estadoDesconexion.keys().next().value;
-                if (k === undefined) break;
-                this.estadoDesconexion.delete(k);
-            }
+        podarMapaPorEdad(this.estadoDesconexion, ahoraMs, RETENCION_ESTADO_DESC_MS, (est) => est.desconectadoEn);
+        podarMapaPorEdad(this.ultimoSembrado, ahoraMs, COOLDOWN_SEMBRADO_MS, (ts) => ts);
+        podarMapaPorEdad(this.ultimoJoinEv, ahoraMs, 30000, (ts) => ts);
+    }
+
+    _curarEntidad(ent, cantidad, deId = null) {
+        if (!ent || cantidad <= 0 || ent.hp >= ent.maxHp) return 0;
+        const antes = ent.hp;
+        ent.hp = Math.min(ent.maxHp, ent.hp + cantidad);
+        const curado = ent.hp - antes;
+        if (curado >= 1) {
+            const ev = { tipo: 'hl', x: Math.round(ent.x), y: Math.round(ent.y - 24), v: Math.round(curado), pid: ent.id };
+            if (deId !== null) ev.de = deId;
+            this._registrarEvento(ev);
         }
-        if (this.ultimoSembrado.size > 0) {
-            for (const [id, ts] of this.ultimoSembrado.entries()) {
-                if (ahoraMs - ts > COOLDOWN_SEMBRADO_MS) {
-                    this.ultimoSembrado.delete(id);
-                }
-            }
-            while (this.ultimoSembrado.size > MAX_ESTADOS_DESCONEXION) {
-                const k = this.ultimoSembrado.keys().next().value;
-                if (k === undefined) break;
-                this.ultimoSembrado.delete(k);
-            }
-        }
+        return curado;
     }
 
     // --- Ciclo de vida de jugadores ---
@@ -322,14 +380,7 @@ class MundoJuego {
             : (reconexionRapida && !respawnCumplido ? Math.max(1, Math.min(maxHp, prev.hp)) : maxHp);
         const inmuneHasta = (reconexionRapida && !respawnCumplido) ? 0 : ahoraMs + INMUNIDAD_RESPAWN_MS;
         const conservaVentana = Boolean(prev && prev.ventanaMinutoMs > 0 && ahoraMs >= prev.ventanaMinutoMs && (ahoraMs - prev.ventanaMinutoMs) < 60000);
-        const ultCuracionA = new Map();
-        if (prev && prev.ultCuracionA instanceof Map) {
-            for (const [pid, ts] of prev.ultCuracionA.entries()) {
-                if (ahoraMs >= ts && ahoraMs - ts < 6000) {
-                    ultCuracionA.set(pid, ts);
-                }
-            }
-        }
+        const ultCuracionA = filtrarCuracionesVigentes(prev && prev.ultCuracionA, ahoraMs);
 
         const xIni = Math.cos(angulo) * radio;
         const yIni = Math.sin(angulo) * radio;
@@ -358,6 +409,10 @@ class MundoJuego {
             impulsoGolpeados: new Set(),
             ultimoEmoteMs: prev && prev.ultimoEmoteMs > 0 ? prev.ultimoEmoteMs : 0,
             ultimoSaludoMs: prev && prev.ultimoSaludoMs > 0 ? prev.ultimoSaludoMs : 0,
+            ultimoRescateMs: prev && prev.ultimoRescateMs > 0 ? prev.ultimoRescateMs : 0,
+            ultimoRescatadoMs: prev && prev.ultimoRescatadoMs > 0 ? prev.ultimoRescatadoMs : 0,
+            ultimoApoyoMs: 0,
+            ultimoPremioMetaMs: prev && prev.ultimoPremioMetaMs > 0 ? prev.ultimoPremioMetaMs : 0,
             ultimoCambioEstiloMs: prev && prev.ultimoCambioEstiloMs > 0 ? prev.ultimoCambioEstiloMs : 0,
             ultCuracionA,
             pausado: false,
@@ -378,6 +433,7 @@ class MundoJuego {
             fracChispas: 0,
             conocidos: new Map(), // idOtro -> versionMeta
             cristalesConocidos: new Set(), // ids de cristales enviados en delta al cliente
+            ultimaMetaClave: null,
             ultimoEnvioPausaMs: 0,
             ultimoOnPausa: -1,
             ultimoEnVivoPausa: null,
@@ -397,6 +453,9 @@ class MundoJuego {
             if (!this.destello && ahoraMs > this.proximoDestelloMs - 15000) {
                 this.proximoDestelloMs = ahoraMs + DESTELLO_PRIMER_APARICION_MS;
             }
+            if (!this.metaEquipo && ahoraMs > this.proximaMetaMs - 6000) {
+                this.proximaMetaMs = ahoraMs + META_EQUIPO_PRIMER_APARICION_MS;
+            }
         }
         this.jugadores.set(cuenta.id, entidad);
         this._poblarEntorno(ahoraMs);
@@ -411,18 +470,21 @@ class MundoJuego {
         // Registrar zona inicial y revisar logros pendientes (ej. racha 3/7 dias al volver)
         this._registrarZonaVisitada(cuenta, entidad, zonaEnPosicion(xIni, yIni), ahoraMs);
         this._revisarLogros(cuenta, entidad, ahoraMs);
+
+        // Efecto visual ligero de llegada para jugadores cercanos (sin spam ante reconexiones)
+        if (!reconexionRapida && this.jugadores.size > 1) {
+            const ultJoin = this.ultimoJoinEv.get(cuenta.id) || 0;
+            if (enfriamientoListo(ultJoin, 30000, ahoraMs)) {
+                this.ultimoJoinEv.set(cuenta.id, ahoraMs);
+                this._registrarEvento({ tipo: 'jn_in', x: Math.round(xIni), y: Math.round(yIni), pid: cuenta.id });
+            }
+        }
         return entidad;
     }
 
     quitarJugador(cuentaId, ahoraMs = Date.now()) {
         const j = this.jugadores.get(cuentaId);
         if (j) {
-            const curacionesVigentes = new Map();
-            for (const [pid, ts] of j.ultCuracionA.entries()) {
-                if (ahoraMs >= ts && ahoraMs - ts < 6000) {
-                    curacionesVigentes.set(pid, ts);
-                }
-            }
             this.estadoDesconexion.set(cuentaId, {
                 hp: j.hp,
                 muertoHasta: j.muertoHasta,
@@ -431,12 +493,15 @@ class MundoJuego {
                 cdNovaHasta: j.cdNovaHasta,
                 ultimoEmoteMs: j.ultimoEmoteMs,
                 ultimoSaludoMs: j.ultimoSaludoMs,
+                ultimoRescateMs: j.ultimoRescateMs,
+                ultimoRescatadoMs: j.ultimoRescatadoMs,
+                ultimoPremioMetaMs: j.ultimoPremioMetaMs,
                 ultimoCambioEstiloMs: j.ultimoCambioEstiloMs,
                 ventanaMinutoMs: j.ventanaMinutoMs,
                 xpMinuto: j.xpMinuto,
                 cristalesMinuto: j.cristalesMinuto,
                 killsMinuto: j.killsMinuto,
-                ultCuracionA: curacionesVigentes,
+                ultCuracionA: filtrarCuracionesVigentes(j.ultCuracionA, ahoraMs),
                 desconectadoEn: ahoraMs,
             });
         }
@@ -488,6 +553,7 @@ class MundoJuego {
             j.ultimoEnvioPausaMs = 0;
             j.ultimoOnPausa = -1;
             j.ultimoEnVivoPausa = null;
+            if (j.ultimaMetaClave || this.metaEquipo) j.ultimaMetaClave = '_sync';
             j.inactivo = (ahoraMs - j.ultimaActividadMs) >= AFK_INACTIVO_MS;
         }
         j.pausado = nuevo;
@@ -522,6 +588,7 @@ class MundoJuego {
             j.impulsoGolpeados.clear();
             this._registrarEvento({ tipo: 'd', x: Math.round(j.x), y: Math.round(j.y), pid: j.id });
             this._progresoDiario(cuenta, j, 'habilidades', 1, ahoraMs);
+            this._avanzarMetaEquipo('habilidades', 1, [j], ahoraMs);
             return { ok: true };
         }
 
@@ -550,12 +617,9 @@ class MundoJuego {
             const curAliado = Math.round(def.curacionAliado * multCur);
             const radCur = def.radioCuracion + (estilo ? (estilo.radioCuracionExtra || 0) : 0);
 
-            const hpAntes = j.hp;
-            j.hp = Math.min(j.maxHp, j.hp + curPropia);
-            if (j.hp - hpAntes >= 1) {
-                this._registrarEvento({ tipo: 'hl', x: Math.round(j.x), y: Math.round(j.y - 24), v: Math.round(j.hp - hpAntes), pid: j.id });
-            }
+            this._curarEntidad(j, curPropia);
             let curados = 0;
+            let rescatados = 0;
             if (j.ultCuracionA.size > 0) {
                 for (const [pid, ts] of j.ultCuracionA.entries()) {
                     if (ahoraMs - ts >= 6000 || ahoraMs < ts) j.ultCuracionA.delete(pid);
@@ -563,19 +627,54 @@ class MundoJuego {
             }
             const rCur2 = radCur * radCur;
             for (const otro of this.jugadores.values()) {
-                if (otro.id === j.id || otro.muertoHasta > ahoraMs || otro.pausado) continue;
-                if (otro.hp < otro.maxHp && distancia2(j.x, j.y, otro.x, otro.y) <= rCur2) {
-                    const antes = otro.hp;
-                    otro.hp = Math.min(otro.maxHp, otro.hp + curAliado);
-                    const curadoReal = otro.hp - antes;
-                    this._registrarEvento({ tipo: 'hl', x: Math.round(otro.x), y: Math.round(otro.y - 24), v: Math.round(curadoReal), pid: otro.id });
-                    // Evitar farmeo de logro curando 0.1 HP o a bots de la misma IP repetidamente
-                    const ultA = j.ultCuracionA.get(otro.id) || 0;
-                    const mismaIp = Boolean(j.ipClave && otro.ipClave && j.ipClave === otro.ipClave);
-                    if (curadoReal >= 5 && !mismaIp && ahoraMs - ultA >= 6000) {
-                        j.ultCuracionA.set(otro.id, ahoraMs);
-                        curados++;
+                if (otro.id === j.id || otro.pausado) continue;
+                if (distancia2(j.x, j.y, otro.x, otro.y) > rCur2) continue;
+                const sonMismaIp = mismaIp(j, otro);
+
+                // Rescate cooperativo: Onda Chispa reanima al instante a compañeros caídos cercanos
+                if (otro.muertoHasta > ahoraMs) {
+                    otro.muertoHasta = 0;
+                    otro.hp = Math.max(1, Math.round(otro.maxHp * RESCATE_HP_FRAC));
+                    otro.inmuneHasta = ahoraMs + INMUNIDAD_RESPAWN_MS;
+                    otro.perfilSucio = true;
+
+                    const rescLibre = enfriamientoListo(j.ultimoRescateMs, COOLDOWN_RESCATE_MS, ahoraMs);
+                    const objLibre = enfriamientoListo(otro.ultimoRescatadoMs, COOLDOWN_RESCATADO_MS, ahoraMs);
+                    const evRes = {
+                        tipo: 'res',
+                        x: Math.round(otro.x),
+                        y: Math.round(otro.y),
+                        pid: otro.id,
+                        de: j.id,
+                    };
+                    if (!sonMismaIp && !j.inactivo && !otro.inactivo && rescLibre && objLibre) {
+                        j.ultimoRescateMs = ahoraMs;
+                        otro.ultimoRescatadoMs = ahoraMs;
+                        j.ultimoApoyoMs = ahoraMs;
+                        rescatados++;
+                        cuenta.stats.curaciones += 1;
+                        cuenta.stats.rescates = (cuenta.stats.rescates || 0) + 1;
+                        const ganadoRes = this._otorgarRecompensa(
+                            cuenta, j,
+                            RESCATE_XP,
+                            RESCATE_CHISPAS,
+                            ahoraMs,
+                            { esJuego: true }
+                        );
+                        if (ganadoRes.xp > 0) evRes.xp = ganadoRes.xp;
+                        if (ganadoRes.chispas > 0) evRes.ch = ganadoRes.chispas;
                     }
+                    this._registrarEvento(evRes);
+                    continue;
+                }
+
+                const curadoReal = this._curarEntidad(otro, curAliado, j.id);
+                // Evitar farmeo de logro curando 0.1 HP o a bots de la misma IP repetidamente
+                const ultA = j.ultCuracionA.get(otro.id) || 0;
+                if (curadoReal >= 5 && !sonMismaIp && ahoraMs - ultA >= 6000) {
+                    j.ultCuracionA.set(otro.id, ahoraMs);
+                    j.ultimoApoyoMs = ahoraMs;
+                    curados++;
                 }
             }
             if (curados > 0) {
@@ -601,6 +700,10 @@ class MundoJuego {
                         });
                     }
                 }
+            }
+            const totalCoopNova = Math.min(3, curados + rescatados);
+            if (totalCoopNova > 0) {
+                this._avanzarMetaEquipo('cooperar', totalCoopNova, [j], ahoraMs);
                 this._revisarLogros(cuenta, j, ahoraMs);
             }
 
@@ -608,6 +711,7 @@ class MundoJuego {
             if (radCur > def.radioCuracion) evNova.rc = radCur;
             this._registrarEvento(evNova);
             this._progresoDiario(cuenta, j, 'habilidades', 1, ahoraMs);
+            this._avanzarMetaEquipo('habilidades', 1, [j], ahoraMs);
             return { ok: true };
         }
 
@@ -618,49 +722,59 @@ class MundoJuego {
         const j = this.jugadores.get(cuentaId);
         const cuenta = this.almacen.obtenerPorId(cuentaId);
         if (!j || !cuenta || j.pausado || j.muertoHasta > ahoraMs || !EMOTES_MAP.has(emoteId)) return false;
-        if (ahoraMs - j.ultimoEmoteMs < EMOTE_ENFRIAMIENTO_MS) return false;
+        if (!enfriamientoListo(j.ultimoEmoteMs, EMOTE_ENFRIAMIENTO_MS, ahoraMs)) return false;
         j.ultimoEmoteMs = ahoraMs;
         j.ultimaActividadMs = ahoraMs;
         j.inactivo = false;
         this._registrarEvento({ tipo: 'e', x: Math.round(j.x), y: Math.round(j.y), pid: j.id, id: emoteId });
         this._progresoDiario(cuenta, j, 'emotes', 1, ahoraMs);
 
-        // Saludo en equipo: responder a un emote cercano de otro jugador da chispas, XP y un toque de curación
-        if (j.ultimoSaludoMs === 0 || ahoraMs - j.ultimoSaludoMs >= COOLDOWN_SALUDO_EQUIPO_MS) {
-            let mejorAliado = null;
-            let mejorD2 = RADIO_SALUDO_EQUIPO * RADIO_SALUDO_EQUIPO;
+        // Saludo en equipo: responder a un emote o apoyo cercano da chispas, XP y curación.
+        // En grupos de 3+, quien responde también recibe su premio (1 vez cada 25 s) sin duplicar el del aliado.
+        if (enfriamientoListo(j.ultimoSaludoMs, COOLDOWN_SALUDO_EQUIPO_MS, ahoraMs)) {
+            let mejorLibre = null;
+            let mejorLibreD2 = RADIO_SALUDO_EQUIPO * RADIO_SALUDO_EQUIPO;
+            let mejorEnCd = null;
+            let mejorEnCdD2 = RADIO_SALUDO_EQUIPO * RADIO_SALUDO_EQUIPO;
             for (const otro of this.jugadores.values()) {
                 if (otro.id === j.id || otro.pausado || otro.inactivo || otro.muertoHasta > ahoraMs) continue;
-                const mismaIp = Boolean(j.ipClave && otro.ipClave && j.ipClave === otro.ipClave);
-                if (mismaIp) continue;
-                if (otro.ultimoEmoteMs <= 0 || ahoraMs - otro.ultimoEmoteMs > VENTANA_SALUDO_EQUIPO_MS) continue;
-                if (otro.ultimoSaludoMs > 0 && ahoraMs - otro.ultimoSaludoMs < COOLDOWN_SALUDO_EQUIPO_MS) continue;
+                if (mismaIp(j, otro)) continue;
+                const ultInteraccion = Math.max(otro.ultimoEmoteMs || 0, otro.ultimoApoyoMs || 0);
+                if (ultInteraccion <= 0 || ahoraMs < ultInteraccion || ahoraMs - ultInteraccion > VENTANA_SALUDO_EQUIPO_MS) continue;
                 const d2 = distancia2(j.x, j.y, otro.x, otro.y);
-                if (d2 <= mejorD2) {
-                    mejorD2 = d2;
-                    mejorAliado = otro;
+                const otroLibre = enfriamientoListo(otro.ultimoSaludoMs, COOLDOWN_SALUDO_EQUIPO_MS, ahoraMs);
+                if (otroLibre) {
+                    if (d2 <= mejorLibreD2) {
+                        mejorLibreD2 = d2;
+                        mejorLibre = otro;
+                    }
+                } else if (d2 <= mejorEnCdD2) {
+                    mejorEnCdD2 = d2;
+                    mejorEnCd = otro;
                 }
             }
+            const mejorAliado = mejorLibre || mejorEnCd;
+            const otroCobra = Boolean(mejorLibre);
             if (mejorAliado) {
                 const cOtro = this.almacen.obtenerPorId(mejorAliado.id);
                 if (cOtro) {
                     j.ultimoSaludoMs = ahoraMs;
-                    mejorAliado.ultimoSaludoMs = ahoraMs;
                     const gJ = this._otorgarRecompensa(cuenta, j, SALUDO_EQUIPO_XP, SALUDO_EQUIPO_CHISPAS, ahoraMs, { esJuego: true });
-                    const gO = this._otorgarRecompensa(cOtro, mejorAliado, SALUDO_EQUIPO_XP, SALUDO_EQUIPO_CHISPAS, ahoraMs, { esJuego: true });
-                    for (const [ent, cEnt] of [[j, cuenta], [mejorAliado, cOtro]]) {
-                        if (ent.hp < ent.maxHp) {
-                            const antes = ent.hp;
-                            ent.hp = Math.min(ent.maxHp, ent.hp + SALUDO_EQUIPO_CURA);
-                            if (ent.hp - antes >= 1) {
-                                this._registrarEvento({ tipo: 'hl', x: Math.round(ent.x), y: Math.round(ent.y - 24), v: Math.round(ent.hp - antes), pid: ent.id });
-                            }
-                        }
+                    let gO = { xp: 0, chispas: 0 };
+                    const premiados = [[j, cuenta]];
+                    if (otroCobra) {
+                        mejorAliado.ultimoSaludoMs = ahoraMs;
+                        gO = this._otorgarRecompensa(cOtro, mejorAliado, SALUDO_EQUIPO_XP, SALUDO_EQUIPO_CHISPAS, ahoraMs, { esJuego: true });
+                        premiados.push([mejorAliado, cOtro]);
+                    }
+                    for (const [ent, cEnt] of premiados) {
+                        this._curarEntidad(ent, SALUDO_EQUIPO_CURA);
                         cEnt.stats.saludosEquipo = (cEnt.stats.saludosEquipo || 0) + 1;
                         this._revisarLogros(cEnt, ent, ahoraMs);
                         ent.perfilSucio = true;
                     }
-                    this._registrarEvento({
+                    this._avanzarMetaEquipo('cooperar', 1, otroCobra ? [j, mejorAliado] : [j], ahoraMs);
+                    const evSal = {
                         tipo: 'sal',
                         x: Math.round(j.x),
                         y: Math.round(j.y),
@@ -670,7 +784,9 @@ class MundoJuego {
                         pid2: mejorAliado.id,
                         xp: Math.max(gJ.xp, gO.xp),
                         ch: Math.max(gJ.chispas, gO.chispas),
-                    });
+                    };
+                    if (!otroCobra) evSal.solo1 = 1;
+                    this._registrarEvento(evSal);
                 }
             }
         }
@@ -693,7 +809,7 @@ class MundoJuego {
         const j = this.jugadores.get(cuentaId);
         const yaTenia = cuenta.estilo !== null;
         if (yaTenia) {
-            if (j && ahoraMs - j.ultimoCambioEstiloMs < COOLDOWN_CAMBIO_ESTILO_MS) {
+            if (j && !enfriamientoListo(j.ultimoCambioEstiloMs, COOLDOWN_CAMBIO_ESTILO_MS, ahoraMs)) {
                 return { ok: false, error: 'Espera unos segundos antes de cambiar de estilo.' };
             }
             if (cuenta.chispas < COSTO_CAMBIO_ESTILO) {
@@ -874,6 +990,10 @@ class MundoJuego {
                 this.destello = null;
                 this.proximoDestelloMs = ahoraMs + DESTELLO_INTERVALO_MS;
             }
+            if (this.metaEquipo && ahoraMs - this.vacioDesdeMs > 30000) {
+                this.metaEquipo = null;
+                this.proximaMetaMs = ahoraMs + META_EQUIPO_PRIMER_APARICION_MS;
+            }
             if (this.proyectiles.length > 0) {
                 for (let i = this.proyectiles.length - 1; i >= 0; i--) {
                     if (ahoraMs >= this.proyectiles[i].expiraMs) this.proyectiles.splice(i, 1);
@@ -902,7 +1022,18 @@ class MundoJuego {
         if (todosPausados) {
             const pausaMs = Math.round(dt * 1000);
             if (!this.jefe) this.proximoJefeMs += pausaMs;
-            if (!this.destello) this.proximoDestelloMs += pausaMs;
+            if (this.destello) {
+                this.destello.expiraMs += pausaMs;
+                this.destello.sigPulsoMs += pausaMs;
+            } else {
+                this.proximoDestelloMs += pausaMs;
+            }
+            if (this.metaEquipo) {
+                this.metaEquipo.expiraMs += pausaMs;
+                if (this.metaEquipo.sinEquipoDesdeMs > 0) this.metaEquipo.sinEquipoDesdeMs += pausaMs;
+            } else {
+                this.proximaMetaMs += pausaMs;
+            }
         }
 
         // 0. Actualizar estado de actividad y bono cooperativo por cercania
@@ -1016,22 +1147,17 @@ class MundoJuego {
                         if (c.tipo >= 1) {
                             this._progresoDiario(cuenta, j, 'cristalesEspeciales', 1, ahoraMs);
                         }
+                        this._avanzarMetaEquipo('cristales', 1, [j], ahoraMs);
                         this._revisarDesbloqueoDirecto(cuenta, j);
                         this._revisarLogros(cuenta, j, ahoraMs);
                         if (c.tipo === 3) {
-                            const hpAntes = j.hp;
-                            j.hp = Math.min(j.maxHp, j.hp + CRISTAL_VITAL_CURA);
-                            if (j.hp - hpAntes >= 1) {
-                                this._registrarEvento({ tipo: 'hl', x: Math.round(j.x), y: Math.round(j.y - 24), v: Math.round(j.hp - hpAntes), pid: j.id });
-                            }
+                            this._curarEntidad(j, CRISTAL_VITAL_CURA);
                             const rVit2 = CRISTAL_VITAL_RADIO_ALIADO * CRISTAL_VITAL_RADIO_ALIADO;
                             for (const otro of this.jugadores.values()) {
                                 if (otro.id === j.id || otro.muertoHasta > ahoraMs || otro.pausado || otro.hp >= otro.maxHp) continue;
                                 if (distancia2(j.x, j.y, otro.x, otro.y) <= rVit2) {
-                                    const antesO = otro.hp;
-                                    otro.hp = Math.min(otro.maxHp, otro.hp + CRISTAL_VITAL_CURA_ALIADO);
-                                    if (otro.hp - antesO >= 1) {
-                                        this._registrarEvento({ tipo: 'hl', x: Math.round(otro.x), y: Math.round(otro.y - 24), v: Math.round(otro.hp - antesO), pid: otro.id });
+                                    if (this._curarEntidad(otro, CRISTAL_VITAL_CURA_ALIADO, j.id) >= 1 && !mismaIp(j, otro)) {
+                                        j.ultimoApoyoMs = ahoraMs;
                                     }
                                 }
                             }
@@ -1086,9 +1212,10 @@ class MundoJuego {
             this._actualizarMonstruo(m, dt, ahoraMs);
         }
 
-        // 3. Jefe gigante y Destello de Zona entre jefes
+        // 3. Jefe gigante, Destello de Zona y Meta en Equipo
         this._actualizarJefe(dt, ahoraMs);
         this._actualizarDestello(ahoraMs);
+        this._actualizarMetaEquipo(ahoraMs, todosPausados);
 
         // 4. Proyectiles enemigos
         for (let i = this.proyectiles.length - 1; i >= 0; i--) {
@@ -1584,9 +1711,10 @@ class MundoJuego {
             golpeadosEmbestida: new Set(),
             danioPorJugador: new Map(),
             golpesPorJugador: new Map(),
+            ipPorJugador: new Map(),
         };
         const texto = dorado
-            ? '¡Coloso Dorado en el centro! Vencedlo por la Corona'
+            ? '¡Coloso Dorado en el centro! Derrótenlo por la Corona'
             : '¡Coloso Umbral en el centro!';
         for (const j of this.jugadores.values()) {
             this._avisar(j, texto);
@@ -1615,6 +1743,7 @@ class MundoJuego {
             expiraMs: ahoraMs + DESTELLO_DURACION_MS,
             sigPulsoMs: ahoraMs + DESTELLO_PULSO_MS,
             participantes: new Set(),
+            dentroUnicos: 0,
         };
 
         this._soltarPulsoDestello(this.destello, ahoraMs, 3);
@@ -1670,30 +1799,36 @@ class MundoJuego {
 
         const d = this.destello;
         const r2 = DESTELLO_RADIO * DESTELLO_RADIO;
+        const ipsAhora = new Set();
+        let unicosAhora = 0;
         for (const j of this.jugadores.values()) {
             if (j.muertoHasta > ahoraMs || j.pausado || j.inactivo) continue;
-            if (!d.participantes.has(j.id) && distancia2(j.x, j.y, d.x, d.y) <= r2) {
-                d.participantes.add(j.id);
-                const cuenta = this.almacen.obtenerPorId(j.id);
-                if (cuenta) {
-                    cuenta.stats.destellos = (cuenta.stats.destellos || 0) + 1;
-                    const ganado = this._otorgarRecompensa(cuenta, j, DESTELLO_LLEGADA_XP, DESTELLO_LLEGADA_CHISPAS, ahoraMs, { esJuego: false });
-                    this._progresoDiario(cuenta, j, 'destellos', 1, ahoraMs);
-                    this._registrarEvento({
-                        tipo: 'dzin',
-                        x: Math.round(j.x),
-                        y: Math.round(j.y - 24),
-                        pid: j.id,
-                        xp: ganado.xp,
-                        ch: ganado.chispas,
-                    });
-                    this._revisarLogros(cuenta, j, ahoraMs);
-                    j.perfilSucio = true;
-                    j.perfilUrgente = true;
-                    this.almacen.marcarSucio();
+            if (distancia2(j.x, j.y, d.x, d.y) <= r2) {
+                if (registrarIpUnica(ipsAhora, j.ipClave)) unicosAhora++;
+                if (!d.participantes.has(j.id)) {
+                    d.participantes.add(j.id);
+                    const cuenta = this.almacen.obtenerPorId(j.id);
+                    if (cuenta) {
+                        cuenta.stats.destellos = (cuenta.stats.destellos || 0) + 1;
+                        const ganado = this._otorgarRecompensa(cuenta, j, DESTELLO_LLEGADA_XP, DESTELLO_LLEGADA_CHISPAS, ahoraMs, { esJuego: false });
+                        this._progresoDiario(cuenta, j, 'destellos', 1, ahoraMs);
+                        this._registrarEvento({
+                            tipo: 'dzin',
+                            x: Math.round(j.x),
+                            y: Math.round(j.y - 24),
+                            pid: j.id,
+                            xp: ganado.xp,
+                            ch: ganado.chispas,
+                        });
+                        this._revisarLogros(cuenta, j, ahoraMs);
+                        j.perfilSucio = true;
+                        j.perfilUrgente = true;
+                        this.almacen.marcarSucio();
+                    }
                 }
             }
         }
+        d.dentroUnicos = unicosAhora;
 
         if (ahoraMs >= d.expiraMs) {
             this.destello = null;
@@ -1711,22 +1846,9 @@ class MundoJuego {
                 if (distancia2(j.x, j.y, d.x, d.y) <= r2) {
                     if (!j.inactivo) {
                         dentro.push(j);
-                        if (j.ipClave) {
-                            if (!ipsDentro.has(j.ipClave)) {
-                                ipsDentro.add(j.ipClave);
-                                distintosDentro++;
-                            }
-                        } else {
-                            distintosDentro++;
-                        }
+                        if (registrarIpUnica(ipsDentro, j.ipClave)) distintosDentro++;
                     }
-                    if (j.hp < j.maxHp) {
-                        const antes = j.hp;
-                        j.hp = Math.min(j.maxHp, j.hp + 8);
-                        if (j.hp - antes >= 1) {
-                            this._registrarEvento({ tipo: 'hl', x: Math.round(j.x), y: Math.round(j.y - 24), v: Math.round(j.hp - antes), pid: j.id });
-                        }
-                    }
+                    this._curarEntidad(j, 8);
                 }
             }
             const esCoop = distintosDentro >= 2;
@@ -1747,8 +1869,179 @@ class MundoJuego {
                         });
                     }
                 }
+                this._avanzarMetaEquipo('cooperar', 1, dentro, ahoraMs);
             }
         }
+    }
+
+    _contarActivosUnicos(ahoraMs) {
+        const ips = new Set();
+        let unicos = 0;
+        for (const j of this.jugadores.values()) {
+            if (j.pausado || j.inactivo || j.muertoHasta > ahoraMs) continue;
+            if (registrarIpUnica(ips, j.ipClave)) unicos++;
+        }
+        return unicos;
+    }
+
+    _contarContribuyentesMeta(metaObj, exigirMinimo = false) {
+        if (!metaObj || !metaObj.aportes || metaObj.aportes.size === 0) return 0;
+        const minAp = exigirMinimo ? metaObj.def.minAporte : 1;
+        const ips = new Set();
+        let unicos = 0;
+        for (const [pid, info] of metaObj.aportes.entries()) {
+            if (!info || info.n < minAp) continue;
+            const jPart = this.jugadores.get(pid);
+            if (exigirMinimo && (!jPart || jPart.inactivo)) continue;
+            if (registrarIpUnica(ips, (jPart && jPart.ipClave) || info.ipClave)) unicos++;
+        }
+        return unicos;
+    }
+
+    generarMetaEquipo(ahoraMs = Date.now(), idForzado = null) {
+        const activosUnicos = this._contarActivosUnicos(ahoraMs);
+        let def = null;
+        if (idForzado) {
+            def = METAS_EQUIPO.find((m) => m.id === idForzado) || null;
+        }
+        if (!def) {
+            const elegibles = METAS_EQUIPO.filter((m) => (!m.soloConEquipo || activosUnicos >= 2) && m.id !== this.ultimaMetaId);
+            const lista = elegibles.length ? elegibles : METAS_EQUIPO.filter((m) => !m.soloConEquipo);
+            def = lista[Math.floor(this.rng() * lista.length) % lista.length];
+        }
+        this.ultimaMetaId = def.id;
+        const meta = Math.min(def.max, def.base + Math.max(1, activosUnicos) * def.porJugador);
+        this.metaEquipo = {
+            def,
+            actual: 0,
+            meta,
+            iniciadaMs: ahoraMs,
+            expiraMs: ahoraMs + META_EQUIPO_DURACION_MS,
+            sinEquipoDesdeMs: 0,
+            aportes: new Map(),
+        };
+        const aviso = `Meta en equipo: ${def.titulo} (0/${meta})`;
+        for (const j of this.jugadores.values()) {
+            this._avisar(j, aviso);
+        }
+        return this.metaEquipo;
+    }
+
+    _actualizarMetaEquipo(ahoraMs, todosPausados = false) {
+        if (!this.metaEquipo) {
+            if (this.jugadores.size > 0 && ahoraMs >= this.proximaMetaMs) {
+                if (this._contarActivosUnicos(ahoraMs) >= 1) {
+                    this.generarMetaEquipo(ahoraMs);
+                }
+            }
+            return;
+        }
+        const m = this.metaEquipo;
+        if (m.def.soloConEquipo && !todosPausados) {
+            if (this._contarActivosUnicos(ahoraMs) < 2) {
+                if (m.sinEquipoDesdeMs === 0) m.sinEquipoDesdeMs = ahoraMs;
+                else if (ahoraMs - m.sinEquipoDesdeMs >= 15000) {
+                    this.metaEquipo = null;
+                    this.proximaMetaMs = ahoraMs + 6000;
+                    return;
+                }
+            } else {
+                m.sinEquipoDesdeMs = 0;
+            }
+        }
+        if (ahoraMs >= m.expiraMs) {
+            this.metaEquipo = null;
+            this.proximaMetaMs = ahoraMs + 8000;
+        }
+    }
+
+    _avanzarMetaEquipo(tipo, cantidad, contribuyentes, ahoraMs) {
+        const m = this.metaEquipo;
+        if (!m || m.def.id !== tipo || cantidad <= 0) return;
+        const validos = [];
+        for (const ent of contribuyentes || []) {
+            if (ent && !ent.pausado && !ent.inactivo && ent.muertoHasta <= ahoraMs) {
+                validos.push(ent);
+            }
+        }
+        if (validos.length === 0) return;
+
+        m.actual = Math.min(m.meta, m.actual + cantidad);
+        for (const ent of validos) {
+            const prev = m.aportes.get(ent.id);
+            m.aportes.set(ent.id, { n: (prev ? prev.n : 0) + cantidad, ipClave: ent.ipClave || null });
+        }
+        if (m.actual < m.meta) return;
+
+        const contribuyentesUnicos = this._contarContribuyentesMeta(m, true);
+        const multEq = contribuyentesUnicos >= 4 ? 1.50 : contribuyentesUnicos === 3 ? 1.40 : contribuyentesUnicos === 2 ? 1.25 : 1;
+        const xpBase = Math.round(META_EQUIPO_XP * multEq);
+        const chBase = Math.round(META_EQUIPO_CHISPAS * multEq);
+        const sufEq = contribuyentesUnicos >= 2 ? ` en equipo (×${contribuyentesUnicos})` : '';
+
+        this.metaEquipo = null;
+        this.proximaMetaMs = ahoraMs + META_EQUIPO_PAUSA_MS;
+
+        for (const [pid, info] of m.aportes.entries()) {
+            if (!info || info.n < m.def.minAporte) continue;
+            const jPart = this.jugadores.get(pid);
+            const cPart = this.almacen.obtenerPorId(pid);
+            if (!jPart || !cPart || jPart.inactivo) continue;
+            if (!enfriamientoListo(jPart.ultimoPremioMetaMs, META_EQUIPO_COOLDOWN_PREMIO_MS, ahoraMs)) {
+                continue;
+            }
+            jPart.ultimoPremioMetaMs = ahoraMs;
+            const ganado = this._otorgarRecompensa(cPart, jPart, xpBase, chBase, ahoraMs, { esJuego: false });
+            cPart.stats.metasEquipo = (cPart.stats.metasEquipo || 0) + 1;
+            if (jPart.muertoHasta <= ahoraMs) {
+                this._curarEntidad(jPart, META_EQUIPO_CURA);
+            }
+            this._avisar(jPart, `¡Meta cumplida${sufEq}: ${m.def.titulo}! +${ganado.xp} XP · +${ganado.chispas} ✨`);
+            const evMw = {
+                tipo: 'mwin',
+                x: Math.round(jPart.x),
+                y: Math.round(jPart.y),
+                pid: jPart.id,
+                id: m.def.idx,
+                xp: ganado.xp,
+                ch: ganado.chispas,
+            };
+            if (contribuyentesUnicos >= 2) evMw.eq = contribuyentesUnicos;
+            this._registrarEvento(evMw);
+            jPart.perfilUrgente = true;
+            this._revisarLogros(cPart, jPart, ahoraMs);
+        }
+    }
+
+    obtenerResumenSala(miCuentaId, ahoraMs = Date.now()) {
+        const yo = this.jugadores.get(miCuentaId);
+        const rEq2 = RADIO_BONO_EQUIPO * RADIO_BONO_EQUIPO;
+        const lista = [];
+        for (const j of this.jugadores.values()) {
+            const c = this.almacen.obtenerPorId(j.id);
+            if (!c) continue;
+            const esYo = j.id === miCuentaId;
+            const d2 = yo ? distancia2(yo.x, yo.y, j.x, j.y) : 0;
+            const descansando = Boolean(j.pausado || j.inactivo);
+            lista.push({
+                id: j.id,
+                apodo: c.apodo,
+                nivel: c.nivel,
+                color: c.equipado.color,
+                zonaIdx: j.zonaIdx || 0,
+                estilo: c.estilo || null,
+                cerca: !esYo && Boolean(yo) && !descansando && j.muertoHasta <= ahoraMs && d2 <= rEq2,
+                pausado: descansando,
+                _esYo: esYo ? 1 : 0,
+                _d2: d2,
+            });
+        }
+        lista.sort((a, b) => (b._esYo - a._esYo) || (a.pausado - b.pausado) || (a._d2 - b._d2) || (b.nivel - a.nivel));
+        const jugadores = lista.slice(0, 16).map(({ _esYo, _d2, ...pub }) => pub);
+        return {
+            total: this.jugadores.size,
+            jugadores,
+        };
     }
 
     _aplicarMultiplicadorConResto(j, campoResto, base, mult) {
@@ -1785,6 +2078,7 @@ class MundoJuego {
             if (cambio.bonoRachaXp) evRc.xp = cambio.bonoRachaXp;
             if (cambio.aspectoRacha) evRc.asp = cambio.aspectoRacha;
             this._registrarEvento(evRc);
+            j.versionMeta++;
             j.perfilSucio = true;
             j.perfilUrgente = true;
         }
@@ -1951,6 +2245,7 @@ class MundoJuego {
             this._recompensarEliminacionMonstruo(m, cuenta, j, false, ahoraMs);
 
             // Credito cooperativo: aliados activos que aportaron >=20% de dano tambien cobran el monstruo/Prisma
+            const contribMons = [j];
             const umbralAsist = Math.max(15, Math.round(m.maxHp * 0.2));
             const aoi2 = AOI_RADIO * AOI_RADIO;
             for (const [pid, dmg] of m.danioPorJugador.entries()) {
@@ -1960,6 +2255,11 @@ class MundoJuego {
                 if (!jOtro || !cOtro || jOtro.pausado || jOtro.inactivo || jOtro.muertoHasta > ahoraMs) continue;
                 if (distancia2(jOtro.x, jOtro.y, m.x, m.y) > aoi2) continue;
                 this._recompensarEliminacionMonstruo(m, cOtro, jOtro, true, ahoraMs);
+                contribMons.push(jOtro);
+            }
+            this._avanzarMetaEquipo('monstruos', 1, contribMons, ahoraMs);
+            if (j.aliadosCerca > 0 || contribMons.some((e) => e.aliadosCerca > 0)) {
+                this._avanzarMetaEquipo('cooperar', 1, contribMons, ahoraMs);
             }
 
             for (let i = 0; i < m.cristalesDrop; i++) {
@@ -1980,6 +2280,7 @@ class MundoJuego {
         jefe.hp -= danio;
         jefe.danioPorJugador.set(cuenta.id, (jefe.danioPorJugador.get(cuenta.id) || 0) + danio);
         jefe.golpesPorJugador.set(cuenta.id, (jefe.golpesPorJugador.get(cuenta.id) || 0) + 1);
+        if (j && j.ipClave) jefe.ipPorJugador.set(cuenta.id, j.ipClave);
         if (j.combo > 0) j.ultimoKillMs = ahoraMs;
         this._progresoDiario(cuenta, j, 'jefeGolpes', 1, ahoraMs);
         this._revisarDesbloqueoDirecto(cuenta, j);
@@ -1994,6 +2295,7 @@ class MundoJuego {
             const maxHp = jefe.maxHp;
             const danioMap = jefe.danioPorJugador;
             const golpesMap = jefe.golpesPorJugador;
+            const ipMap = jefe.ipPorJugador;
             const evento = this.eventoSemanalActual(ahoraMs);
             const multIntervalo = evento.jefeIntervaloMult || 1;
             const multRecomp = evento.jefeRecompensaMult || 1;
@@ -2015,12 +2317,7 @@ class MundoJuego {
                 if (!cPart) continue;
                 const jPart = this.jugadores.get(pid) || null;
                 participantesValidos.push({ cPart, jPart });
-                if (jPart && jPart.ipClave) {
-                    if (!ipsContribuyentes.has(jPart.ipClave)) {
-                        ipsContribuyentes.add(jPart.ipClave);
-                        contribuyentesUnicos++;
-                    }
-                } else {
+                if (registrarIpUnica(ipsContribuyentes, (jPart && jPart.ipClave) || (ipMap ? ipMap.get(pid) : null))) {
                     contribuyentesUnicos++;
                 }
             }
@@ -2083,7 +2380,27 @@ class MundoJuego {
             const evJko = { tipo: 'jko', x: Math.round(bx), y: Math.round(by) };
             if (dorado) evJko.dorado = 1;
             this._registrarEvento(evJko);
+
+            if (contribuyentesUnicos >= 2) {
+                const activosJefe = participantesValidos.map((p) => p.jPart).filter(Boolean);
+                this._avanzarMetaEquipo('cooperar', 2, activosJefe, ahoraMs);
+                this._avanzarMetaEquipo('monstruos', 2, activosJefe, ahoraMs);
+            }
         }
+    }
+
+    _contarHeroesJefe(ahoraMs) {
+        if (!this.jefe) return 0;
+        const ips = new Set();
+        let total = 0;
+        const r2 = 360 * 360;
+        for (const j of this.jugadores.values()) {
+            if (j.pausado || j.inactivo || j.muertoHasta > ahoraMs) continue;
+            const aporto = (this.jefe.danioPorJugador.get(j.id) || 0) > 0;
+            if (!aporto && distancia2(j.x, j.y, this.jefe.x, this.jefe.y) > r2) continue;
+            if (registrarIpUnica(ips, j.ipClave)) total++;
+        }
+        return total;
     }
 
     _otorgarRecompensa(cuenta, j, xpBase, chispasBase, ahoraMs, opciones = {}) {
@@ -2103,7 +2420,7 @@ class MundoJuego {
         cuenta.chispas += chispasGanadas;
         this._sumarXpSemanal(cuenta, xpGanado, ahoraMs);
 
-        this._aplicarSubidasDeNivel(cuenta, j);
+        this._aplicarSubidasDeNivel(cuenta, j, ahoraMs);
 
         if (xpGanado > 0) {
             this._progresoDiario(cuenta, j, 'xp', xpGanado, ahoraMs, true);
@@ -2113,7 +2430,7 @@ class MundoJuego {
         return { xp: xpGanado, chispas: chispasGanadas };
     }
 
-    _aplicarSubidasDeNivel(cuenta, j) {
+    _aplicarSubidasDeNivel(cuenta, j, ahoraMs = this.ultimoAhoraMs) {
         let subidas = 0;
         while (cuenta.nivel < MAX_NIVEL && subidas < 100) {
             const req = xpParaSiguienteNivel(cuenta.nivel);
@@ -2128,7 +2445,9 @@ class MundoJuego {
             const nombresNuevos = nuevosAspectos.map((a) => a.nombre);
 
             if (j) {
-                j.hp = j.maxHp;
+                if (j.muertoHasta <= ahoraMs) {
+                    j.hp = j.maxHp;
+                }
                 j.versionMeta++;
                 j.perfilUrgente = true;
                 if (cuenta.nivel === NIVEL_ESTILO && !cuenta.estilo) {
@@ -2195,7 +2514,7 @@ class MundoJuego {
         cuenta.xp += xp;
         cuenta.xpTotal += xp;
         this._sumarXpSemanal(cuenta, xp, ahoraMs);
-        this._aplicarSubidasDeNivel(cuenta, j);
+        this._aplicarSubidasDeNivel(cuenta, j, ahoraMs);
     }
 
     _revisarDesbloqueoDirecto(cuenta, j) {
@@ -2229,11 +2548,7 @@ class MundoJuego {
                 if (actual >= logro.meta) {
                     desbloqueo = true;
                     cuenta.logros.push(logro.id);
-                    cuenta.chispas += logro.chispas;
-                    cuenta.xp += logro.xp;
-                    cuenta.xpTotal += logro.xp;
-                    this._sumarXpSemanal(cuenta, logro.xp, ahoraMs);
-                    this._aplicarSubidasDeNivel(cuenta, j);
+                    this._sumarBonoInterno(cuenta, j, logro.xp, logro.chispas, ahoraMs, true);
                     if (j) {
                         this._avisar(j, `¡Logro: ${logro.titulo}! +${logro.chispas} ✨`);
                         this._registrarEvento({ tipo: 'ms', x: Math.round(j.x), y: Math.round(j.y), pid: j.id });
@@ -2353,39 +2668,11 @@ class MundoJuego {
     }
 
     _elegirMonstruoPorZona(zona, roll, prismasActivos, maxPrismas) {
-        if (zona.id === 'bosque') {
-            if (roll < 0.56) return 'brumita';
-            if (roll < 0.78) return 'espino';
-            if (roll < 0.92) return 'vortice';
-            return prismasActivos < maxPrismas ? 'prisma' : 'brumita';
+        const [umbrales, respaldo] = TABLA_MONSTRUOS_ZONA[zona.id] || TABLA_MONSTRUOS_ZONA.plaza;
+        for (let i = 0; i < umbrales.length; i++) {
+            if (roll < umbrales[i][0]) return umbrales[i][1];
         }
-        if (zona.id === 'forja') {
-            if (roll < 0.18) return 'brumita';
-            if (roll < 0.56) return 'espino';
-            if (roll < 0.74) return 'vortice';
-            if (roll < 0.96) return 'centinela';
-            return prismasActivos < maxPrismas ? 'prisma' : 'centinela';
-        }
-        if (zona.id === 'cima') {
-            if (roll < 0.22) return 'brumita';
-            if (roll < 0.42) return 'espino';
-            if (roll < 0.78) return 'vortice';
-            if (roll < 0.86) return 'centinela';
-            return prismasActivos < maxPrismas ? 'prisma' : 'vortice';
-        }
-        if (zona.id === 'lago') {
-            if (roll < 0.42) return 'brumita';
-            if (roll < 0.62) return 'espino';
-            if (roll < 0.86) return 'vortice';
-            if (roll < 0.94) return 'centinela';
-            return prismasActivos < maxPrismas ? 'prisma' : 'vortice';
-        }
-        // Plaza Central
-        if (roll < 0.40) return 'brumita';
-        if (roll < 0.68) return 'espino';
-        if (roll < 0.86) return 'vortice';
-        if (roll < 0.94) return 'centinela';
-        return prismasActivos < maxPrismas ? 'prisma' : 'espino';
+        return prismasActivos < maxPrismas ? 'prisma' : respaldo;
     }
 
     _poblarEntorno(ahoraMs) {
@@ -2443,7 +2730,9 @@ class MundoJuego {
     }
 
     _registrarEvento(ev) {
-        if (this.eventos.length < 180) {
+        if (!ev) return;
+        const limite = EVENTOS_CRITICOS.has(ev.tipo) ? MAX_EVENTOS_TOTALES : MAX_EVENTOS_NORMALES;
+        if (this.eventos.length < limite) {
             this.eventos.push(ev);
         }
     }
@@ -2462,13 +2751,7 @@ class MundoJuego {
 
         const resolverPerfilSucio = () => {
             if (!yo.perfilSucio) return false;
-            if (
-                !coalescerPerfil
-                || yo.perfilUrgente
-                || yo.ultimoPerfilMs === 0
-                || ahoraMs < yo.ultimoPerfilMs
-                || (ahoraMs - yo.ultimoPerfilMs) >= INTERVALO_PERFIL_COALESCIDO_MS
-            ) {
+            if (!coalescerPerfil || yo.perfilUrgente || enfriamientoListo(yo.ultimoPerfilMs, INTERVALO_PERFIL_COALESCIDO_MS, ahoraMs)) {
                 yo.perfilSucio = false;
                 yo.perfilUrgente = false;
                 yo.ultimoPerfilMs = ahoraMs;
@@ -2482,10 +2765,7 @@ class MundoJuego {
             const avisos = yo.avisos.length ? yo.avisos.splice(0, yo.avisos.length) : null;
             const perfilSucio = resolverPerfilSucio();
             const cambioEstadoSala = yo.ultimoOnPausa !== this.jugadores.size || yo.ultimoEnVivoPausa !== this.enVivo;
-            const tocaLatido = yo.ultimoEnvioPausaMs === 0
-                || cambioEstadoSala
-                || ahoraMs < yo.ultimoEnvioPausaMs
-                || (ahoraMs - yo.ultimoEnvioPausaMs) >= INTERVALO_PAUSA_SNAPSHOT_MS;
+            const tocaLatido = cambioEstadoSala || enfriamientoListo(yo.ultimoEnvioPausaMs, INTERVALO_PAUSA_SNAPSHOT_MS, ahoraMs);
             if (!tocaLatido && !avisos && !perfilSucio) {
                 return null;
             }
@@ -2531,7 +2811,7 @@ class MundoJuego {
 
             if (yo.conocidos.get(otro.id) !== otro.versionMeta) {
                 yo.conocidos.set(otro.id, otro.versionMeta);
-                metasNuevas.push([
+                const metaOtro = [
                     otro.id,
                     cOtro.apodo,
                     cOtro.nivel,
@@ -2539,13 +2819,16 @@ class MundoJuego {
                     SOMBREROS_IDX.get(cOtro.equipado.sombrero) || 0,
                     AURAS_IDX.get(cOtro.equipado.aura) || 0,
                     MASCOTAS_IDX.get(cOtro.equipado.mascota) || 0,
-                ]);
+                ];
+                const estIdx = cOtro.estilo ? (ESTILOS_IDX[cOtro.estilo] || 0) : 0;
+                if (estIdx) metaOtro.push(estIdx);
+                metasNuevas.push(metaOtro);
             }
 
             const flags = (otro.muertoHasta > ahoraMs ? 1 : 0) | (ahoraMs < otro.impulsoHasta ? 2 : 0) | (otro.pausado ? 4 : 0);
             const rx = Math.round(otro.x);
             const ry = Math.round(otro.y);
-            const rhp = Math.round(otro.hp);
+            const rhp = otro.hp > 0 ? Math.max(1, Math.round(otro.hp)) : 0;
             if (flags !== 0) ps.push([otro.id, rx, ry, rhp, otro.maxHp, flags]);
             else if (rhp < otro.maxHp) ps.push([otro.id, rx, ry, rhp, otro.maxHp]);
             else ps.push([otro.id, rx, ry]);
@@ -2602,8 +2885,8 @@ class MundoJuego {
         const evsPrioritarios = [];
         const evsNormales = [];
         for (const ev of this.eventos) {
-            const esPropio = ev.pid === yo.id || ev.pid2 === yo.id;
-            if ((ev.tipo === 'jwin' || ev.tipo === 'rc' || ev.tipo === 'dzin' || ev.tipo === 'dzcoop' || ev.tipo === 'esq' || ev.tipo === 'hlb') && ev.pid !== yo.id) {
+            const esPropio = ev.pid === yo.id || ev.pid2 === yo.id || ev.de === yo.id;
+            if ((ev.tipo === 'jwin' || ev.tipo === 'mwin' || ev.tipo === 'rc' || ev.tipo === 'dzin' || ev.tipo === 'dzcoop' || ev.tipo === 'esq' || ev.tipo === 'hlb') && ev.pid !== yo.id) {
                 continue;
             }
             const esJefeEv = ev.tipo === 'jko' || ev.tipo === 't' || ev.tipo === 'tl' || ev.tipo === 'jn' || ev.tipo === 'dz';
@@ -2620,8 +2903,9 @@ class MundoJuego {
             evs.push(...evsNormales.slice(0, MAX_EVENTOS_PAQUETE - evs.length));
         }
 
-        const jefeInfo = this.jefe
-            ? [
+        let jefeInfo = null;
+        if (this.jefe) {
+            jefeInfo = [
                 this.jefe.id,
                 this.jefe.dorado ? 1 : 0,
                 Math.round(this.jefe.x),
@@ -2631,8 +2915,10 @@ class MundoJuego {
                 (this.jefe.avisoOndaHasta > ahoraMs ? 1 : 0)
                     | (this.jefe.fase >= 2 ? 2 : 0)
                     | (this.jefe.embestidaHasta > ahoraMs ? 4 : 0),
-            ]
-            : null;
+            ];
+            const heroesJefe = this._contarHeroesJefe(ahoraMs);
+            if (heroesJefe >= 2) jefeInfo.push(heroesJefe);
+        }
 
         const yoFlags = (yo.muertoHasta > ahoraMs ? 1 : 0)
             | (ahoraMs < yo.impulsoHasta ? 2 : 0)
@@ -2642,10 +2928,11 @@ class MundoJuego {
         const cd2 = Math.max(0, Math.ceil((yo.cdNovaHasta - ahoraMs) / 100));
         const bi = this.jefe ? 0 : Math.max(0, Math.ceil((this.proximoJefeMs - ahoraMs) / 1000));
 
+        const yoHp = yo.hp > 0 ? Math.max(1, Math.round(yo.hp)) : 0;
         const paquete = {
             t: 'w',
             on: this.jugadores.size,
-            me: [Math.round(yo.x), Math.round(yo.y), Math.round(yo.hp), yo.maxHp, cd1, cd2, yoFlags, yo.combo, yo.aliadosCerca, yo.zonaIdx],
+            me: [Math.round(yo.x), Math.round(yo.y), yoHp, yo.maxHp, cd1, cd2, yoFlags, yo.combo, yo.aliadosCerca, yo.zonaIdx],
         };
         if (this.enVivo) paquete.lv = 1;
         if (bi > 0) paquete.bi = bi;
@@ -2659,12 +2946,28 @@ class MundoJuego {
         if (metasNuevas.length) paquete.pm = metasNuevas;
         if (evs.length) paquete.ev = evs;
         if (this.destello) {
-            paquete.dz = [
+            const dzArr = [
                 this.destello.zona.idx,
                 Math.round(this.destello.x),
                 Math.round(this.destello.y),
                 Math.max(1, Math.ceil((this.destello.expiraMs - ahoraMs) / 1000)),
             ];
+            if (this.destello.dentroUnicos >= 2) dzArr.push(this.destello.dentroUnicos);
+            paquete.dz = dzArr;
+        }
+        if (this.metaEquipo) {
+            const mEq = this.metaEquipo;
+            const contrib = this._contarContribuyentesMeta(mEq, false);
+            const miAp = (mEq.aportes.get(yo.id) && mEq.aportes.get(yo.id).n) || 0;
+            const claveMt = `${mEq.def.idx}:${mEq.actual}:${mEq.meta}:${contrib}:${miAp}`;
+            if (yo.ultimaMetaClave !== claveMt) {
+                yo.ultimaMetaClave = claveMt;
+                paquete.mt = [mEq.def.idx, mEq.actual, mEq.meta, contrib, miAp];
+                paquete.mtt = Math.max(1, Math.ceil((mEq.expiraMs - ahoraMs) / 1000));
+            }
+        } else if (yo.ultimaMetaClave) {
+            yo.ultimaMetaClave = '';
+            paquete.mt = 0;
         }
 
         const avisos = yo.avisos.length ? yo.avisos.splice(0, yo.avisos.length) : null;

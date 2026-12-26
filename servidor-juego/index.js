@@ -95,6 +95,7 @@ function crearServidorJuego(opciones = {}) {
             if (forzar || almacen.cuentas.size <= 2000 || (ahora - almacen.ultimoGuardadoMs) >= 1000 || ahora < almacen.ultimoGuardadoMs) {
                 if (!almacen.guardarAhora(ahora)) {
                     almacen.marcarUrgente();
+                    return !forzar;
                 }
             } else {
                 almacen.marcarUrgente();
@@ -247,10 +248,11 @@ function crearServidorJuego(opciones = {}) {
             if (sesionAnterior) {
                 sesionAnterior.cuentaId = null;
                 sesionAnterior.cerrado = true;
+                sesionAnterior.cerradoEn = ahora;
             }
             mundo.quitarJugador(cuenta.id, ahora);
             socketPorCuenta.delete(cuenta.id);
-            enviar(anterior, { t: 'aviso', texto: 'Tu cuenta se abrió en otra pestaña o equipo.' });
+            enviar(anterior, { t: 'aviso', texto: 'Tu cuenta se abrió en otra pestaña o dispositivo.' });
             try { anterior.close(4000, 'Sesión reemplazada'); } catch { /* ignore */ }
         }
 
@@ -274,9 +276,22 @@ function crearServidorJuego(opciones = {}) {
         enviar(ws, bienvenida);
     }
 
-    function cerrarSesion(ws, sesion, codigo, razon) {
-        sesion.cerrado = true;
+    function cerrarSesion(ws, sesion, codigo, razon, ahora = Date.now()) {
+        if (!sesion.cerrado) {
+            sesion.cerrado = true;
+            sesion.cerradoEn = ahora;
+        }
         try { ws.close(codigo, razon); } catch { /* ignore */ }
+    }
+
+    function terminarSesion(ws, sesion, ahora) {
+        sesion.cerrado = true;
+        sesion.cerradoEn = ahora;
+        try { ws.terminate(); } catch { /* ignore */ }
+    }
+
+    function enEnfriamiento(ultimoMs, cdMs, ahora) {
+        return ultimoMs > 0 && ahora >= ultimoMs && (ahora - ultimoMs) < cdMs;
     }
 
     function registrarInfraccion(ws, sesion) {
@@ -333,13 +348,23 @@ function crearServidorJuego(opciones = {}) {
         // Antes de autenticarse solo se aceptan "hola" y "recuperar"
         if (!sesion.cuentaId) {
             if (datos.t === 'hola') {
-                if (typeof datos.token === 'string' && datos.token.length >= 32 && datos.token.length <= 128) {
-                    const res = almacen.autenticarToken(datos.token, ahora);
+                if (typeof datos.token === 'string' && datos.token.length > 0) {
+                    const res = (datos.token.length >= 32 && datos.token.length <= 128)
+                        ? almacen.autenticarToken(datos.token, ahora)
+                        : null;
                     if (res) {
                         completarEntrada(ws, sesion, res.cuenta, {
                             bonoRacha: res.bonoRacha,
                             bonoRachaXp: res.bonoRachaXp,
                             aspectoRacha: res.aspectoRacha,
+                        });
+                        return;
+                    }
+                    if (typeof datos.apodo !== 'string') {
+                        enviar(ws, {
+                            t: 'error',
+                            codigo: 'token',
+                            texto: 'Tu sesión venció o se abrió en otro dispositivo. Elige un apodo o usa tu código.',
                         });
                         return;
                     }
@@ -458,7 +483,7 @@ function crearServidorJuego(opciones = {}) {
                     registrarInfraccion(ws, sesion);
                     break;
                 }
-                if (ahora >= sesion.ultimoApodoMs && ahora - sesion.ultimoApodoMs < 5000) {
+                if (enEnfriamiento(sesion.ultimoApodoMs, 5000, ahora)) {
                     enviar(ws, { t: 'aviso', texto: 'Espera unos segundos antes de cambiar tu apodo otra vez.' });
                     break;
                 }
@@ -474,7 +499,7 @@ function crearServidorJuego(opciones = {}) {
                 break;
             }
             case 'rotar_codigo': {
-                if (ahora >= sesion.ultimoCodigoMs && ahora - sesion.ultimoCodigoMs < 10000) {
+                if (enEnfriamiento(sesion.ultimoCodigoMs, 10000, ahora)) {
                     enviar(ws, { t: 'aviso', texto: 'Espera unos segundos antes de generar otro código.' });
                     break;
                 }
@@ -490,9 +515,15 @@ function crearServidorJuego(opciones = {}) {
                 break;
             }
             case 'ranking': {
-                if (ahora >= sesion.ultimoRankingMs && ahora - sesion.ultimoRankingMs < 2500) break;
+                if (enEnfriamiento(sesion.ultimoRankingMs, 2500, ahora)) break;
                 sesion.ultimoRankingMs = ahora;
                 enviar(ws, { t: 'ranking', rankings: almacen.obtenerRankings(ahora, cuenta.id) });
+                break;
+            }
+            case 'sala': {
+                if (enEnfriamiento(sesion.ultimoSalaMs, 2500, ahora)) break;
+                sesion.ultimoSalaMs = ahora;
+                enviar(ws, { t: 'sala', sala: mundo.obtenerResumenSala(sesion.cuentaId, ahora) });
                 break;
             }
             case 'recuperar': {
@@ -514,10 +545,12 @@ function crearServidorJuego(opciones = {}) {
             fallosRecup: 0,
             vivo: true,
             cerrado: false,
+            cerradoEn: 0,
             conectadoEn: Date.now(),
             ultimoApodoMs: 0,
             ultimoCodigoMs: 0,
             ultimoRankingMs: 0,
+            ultimoSalaMs: 0,
         };
         clientes.set(ws, sesion);
         let desconectado = false;
@@ -600,7 +633,7 @@ function crearServidorJuego(opciones = {}) {
                                 if (!sesion.cuentaId || sesion.cerrado || ws.readyState !== WebSocket.OPEN) continue;
                                 // Comprobar contrapresión ANTES de mutar el estado delta de cristales/metadatos del jugador.
                                 if (ws.bufferedAmount > MAX_BUFFER_DESCONEXION_BYTES) {
-                                    try { ws.terminate(); } catch { /* ignore */ }
+                                    terminarSesion(ws, sesion, ahora);
                                     continue;
                                 }
                                 if (ws.bufferedAmount > MAX_BUFFER_SNAPSHOT_BYTES) continue;
@@ -643,40 +676,45 @@ function crearServidorJuego(opciones = {}) {
         timerStudio = setInterval(refrescarStudio, 5000);
 
         // Latido y limpieza rápida de sockets sin autenticar, caídos o AFK prolongado
-        let ciclosLatido = 0;
-        timerLatido = setInterval(() => {
-            const ahora = Date.now();
-            ciclosLatido++;
-            controlIp.limpiar(ahora);
-
-            for (const [ws, sesion] of clientes.entries()) {
-                if (!sesion.cuentaId && ahora - sesion.conectadoEn > TIMEOUT_SIN_AUTH_MS) {
-                    cerrarSesion(ws, sesion, 4001, 'Sin autenticación');
-                    continue;
-                }
-                if (sesion.cuentaId && mundo.estaAfkDesconectable(sesion.cuentaId, ahora)) {
-                    cerrarSesion(ws, sesion, 4002, 'Inactividad');
-                    continue;
-                }
-                // Ping/pong cada 20s (cada 2 ciclos de 10s)
-                if (ciclosLatido % 2 === 0) {
-                    if (!sesion.vivo) {
-                        sesion.cerrado = true;
-                        try { ws.terminate(); } catch { /* ignore */ }
-                        continue;
-                    }
-                    sesion.vivo = false;
-                    try { ws.ping(); } catch {
-                        sesion.cerrado = true;
-                        try { ws.terminate(); } catch { /* ignore */ }
-                    }
-                }
-            }
-        }, 10000);
+        timerLatido = setInterval(() => revisarLatido(Date.now()), 10000);
 
         servidorHttp.listen(puerto, host, () => {
             console.log(`Valle Chispa escuchando en ${host}:${puerto}`);
         });
+    }
+
+    let ciclosLatido = 0;
+    function revisarLatido(ahora = Date.now()) {
+        ciclosLatido++;
+        controlIp.limpiar(ahora);
+
+        for (const [ws, sesion] of clientes.entries()) {
+            if (sesion.cerrado) {
+                if (ahora < (sesion.cerradoEn || 0) || ahora - (sesion.cerradoEn || 0) >= 5000) {
+                    try { ws.terminate(); } catch { /* ignore */ }
+                }
+                continue;
+            }
+            if (!sesion.cuentaId && ahora >= sesion.conectadoEn && ahora - sesion.conectadoEn > TIMEOUT_SIN_AUTH_MS) {
+                cerrarSesion(ws, sesion, 4001, 'Sin autenticación', ahora);
+                continue;
+            }
+            if (sesion.cuentaId && mundo.estaAfkDesconectable(sesion.cuentaId, ahora)) {
+                cerrarSesion(ws, sesion, 4002, 'Inactividad', ahora);
+                continue;
+            }
+            // Ping/pong cada 20s (cada 2 ciclos de 10s)
+            if (ciclosLatido % 2 === 0) {
+                if (!sesion.vivo) {
+                    terminarSesion(ws, sesion, ahora);
+                    continue;
+                }
+                sesion.vivo = false;
+                try { ws.ping(); } catch {
+                    terminarSesion(ws, sesion, ahora);
+                }
+            }
+        }
     }
 
     function apagar(codigoSalida = 0) {
@@ -744,6 +782,7 @@ function crearServidorJuego(opciones = {}) {
         conectarSocket,
         manejarMensaje,
         refrescarStudio,
+        revisarLatido,
         iniciar,
         apagar,
     };

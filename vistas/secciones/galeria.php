@@ -63,12 +63,12 @@ function arte_vitrina_svg(string $tipo): string
                     <h2 id="titulo-galeria">Galería de fanarts y saludos</h2>
                 </div>
             </div>
-            <a href="https://discord.gg/xwCzNw7set" target="_blank" rel="noopener noreferrer" class="btn btn-secundario btn-compacto">
+            <a href="https://discord.gg/xwCzNw7set" target="_blank" rel="noopener noreferrer" class="btn btn-secundario btn-compacto" aria-label="Enviar aporte en Discord (abre en nueva pestaña)">
                 <svg class="ic ic-peq" aria-hidden="true"><use href="#ic-enviar"/></svg>
                 <span>Enviar aporte</span>
             </a>
         </div>
-        <p class="seccion-desc">Muro abierto para los dibujos, pixel art, saludos y clips que la comunidad comparte en Discord y WhatsApp.</p>
+        <p class="seccion-desc">Muro abierto para los dibujos, arte píxel, saludos y clips que la comunidad comparte en Discord y WhatsApp.</p>
     </div>
 
     <div class="galeria-tira" id="galleryContainer" role="list">
@@ -87,7 +87,7 @@ function arte_vitrina_svg(string $tipo): string
                     </div>
                     <p><?= e($item['sub']) ?></p>
                     <span class="galeria-accion">
-                        <span><?= e($item['accion']) ?></span>
+                        <span><?= e($item['accion']) ?><span class="sr-only"> (abre en nueva pestaña)</span></span>
                         <svg class="ic ic-mini" aria-hidden="true"><use href="#ic-externo"/></svg>
                     </span>
                 </div>
@@ -98,14 +98,14 @@ function arte_vitrina_svg(string $tipo): string
 
     <div class="galeria-convocatoria">
         <p>
-            <strong>¿Quieres salir en la vitrina?</strong> Manda tu dibujo, sprite o saludo en la comunidad oficial y lo sumamos al muro del canal.
+            <strong>¿Quieres salir en la vitrina?</strong> Manda tu dibujo, arte píxel o saludo en la comunidad oficial y lo sumamos al muro del canal.
         </p>
         <div class="galeria-convocatoria-botones">
-            <a href="https://discord.gg/xwCzNw7set" target="_blank" rel="noopener noreferrer" class="btn btn-secundario btn-compacto">
+            <a href="https://discord.gg/xwCzNw7set" target="_blank" rel="noopener noreferrer" class="btn btn-secundario btn-compacto" aria-label="Enviar aporte por Discord (abre en nueva pestaña)">
                 <svg class="ic ic-peq" aria-hidden="true"><use href="#ic-discord"/></svg>
                 <span>Discord</span>
             </a>
-            <a href="https://chat.whatsapp.com/CnbgpXwskoTD0s612dJrvs" target="_blank" rel="noopener noreferrer" class="btn btn-secundario btn-compacto">
+            <a href="https://chat.whatsapp.com/CnbgpXwskoTD0s612dJrvs" target="_blank" rel="noopener noreferrer" class="btn btn-secundario btn-compacto" aria-label="Enviar aporte por WhatsApp (abre en nueva pestaña)">
                 <svg class="ic ic-peq" aria-hidden="true"><use href="#ic-whatsapp"/></svg>
                 <span>WhatsApp</span>
             </a>

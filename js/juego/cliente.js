@@ -41,9 +41,19 @@
     const DASH_8_6 = [8, 6];
     const DASH_6_6 = [6, 6];
     const DIR_ZONAS = ['Centro', '↖ NO', '↗ NE', '↙ SO', '↘ SE'];
+    const DIR_ZONAS_SR = ['Centro', 'Noroeste', 'Noreste', 'Suroeste', 'Sureste'];
+    const ZONAS_CENTROS = [[0, 0], [-500, -470], [500, -470], [-500, 470], [500, 470]];
+    const ESTILO_POR_IDX = ['', 'cazador', 'guardian', 'explorador'];
+    const NOMBRE_ESTILO = { cazador: 'Cazador', guardian: 'Guardián', explorador: 'Explorador' };
 
     // Elementos de interfaz
     const elOnline = document.getElementById('juegoOnline');
+    const elOnlineChip = document.getElementById('juegoOnlineChip');
+    const elSalaPanel = document.getElementById('juegoSalaPanel');
+    const elSalaTitulo = document.getElementById('juegoSalaTitulo');
+    const elSalaResumen = document.getElementById('juegoSalaResumen');
+    const elSalaLista = document.getElementById('listaSalaJuego');
+    const btnRefrescarSala = document.getElementById('btnRefrescarSala');
     const elBonoVivo = document.getElementById('juegoBonoVivo');
     const elEventoChip = document.getElementById('juegoEventoChip');
     const elAvisoConexion = document.getElementById('juegoAvisoConexion');
@@ -72,6 +82,7 @@
     const elObjetivoCaja = document.getElementById('hudObjetivoCaja');
     const elObjetivoTexto = document.getElementById('hudObjetivoTexto');
     const elZonaChip = document.getElementById('hudZonaChip');
+    const elMetaChip = document.getElementById('hudMetaChip');
     const elEquipoChip = document.getElementById('hudEquipoChip');
     const elCombo = document.getElementById('hudCombo');
     const elTeclasAyuda = document.getElementById('hudTeclas');
@@ -85,6 +96,7 @@
 
     const elEmotesCaja = document.getElementById('hudEmotesCaja');
     const btnEmotesAbrir = document.getElementById('btnEmotesAbrir');
+    const btnSaludoRapido = document.getElementById('btnSaludoRapido');
     const elEmotesBandeja = document.getElementById('emotesBandeja');
 
     const elHabilidades = document.getElementById('hudHabilidades');
@@ -96,9 +108,13 @@
     const elEntrada = document.getElementById('juegoEntrada');
     const formEntrar = document.getElementById('formEntrarJuego');
     const inputApodoIni = document.getElementById('inputApodoInicial');
+    const btnEntrarJuego = document.getElementById('btnEntrarJuego');
     const errorEntrada = document.getElementById('errorEntrada');
     const formRecupIni = document.getElementById('formRecuperarInicial');
     const inputCodigoIni = document.getElementById('inputCodigoInicial');
+    const formRecuperarPanel = document.getElementById('formRecuperarPanel');
+    const inputCodigoPanel = document.getElementById('inputCodigoPanel');
+    const elPanelProgreso = document.getElementById('juegoPanelProgreso');
 
     const elTutorial = document.getElementById('juegoTutorial');
     const btnCerrarTutorial = document.getElementById('btnCerrarTutorial');
@@ -139,6 +155,10 @@
     let pausadoEnServidor = false;
     let eraActivoVisual = false;
     let modoEntradaPendiente = null; // { tipo: 'hola'|'recuperar', ... }
+    let estadoConexionVisible = false;
+    let ultimoInteractPanelMs = -Infinity;
+    let apodoPendiente = '';
+    let recuperacionDesdePanel = false;
     const miniAspectoCache = new Map();
 
     let catalogo = null;
@@ -158,7 +178,7 @@
     const hudCache = Object.create(null);
     const optsRemoto = {
         id: 0, apodo: '', nivel: 1, colorIdx: 0, sombreroIdx: 0, auraIdx: 0, mascotaIdx: 0,
-        hp: 1, mhp: 1, flags: 0, dirX: 0, dirY: 0, mov: 0, emoteTexto: '',
+        hp: 1, mhp: 1, flags: 0, dirX: 0, dirY: 0, mov: 0, estilo: '', enEquipo: false, necesitaCura: false, puedeRescatar: false, seguido: false, emoteTexto: '', emoteTono: '',
     };
 
     const yo = {
@@ -195,7 +215,17 @@
     let jefeAnteriorFuria = false;
     let destello = null;
     let destelloAnteriorZona = -1;
+    let metaEquipo = null;
+    let ultSegMetaMostrado = -1;
+    let salaDatos = null;
+    let salaAbierta = false;
+    let ultimoPedidoSalaMs = 0;
+    let aliadoSeguido = null; // { id, apodo, zonaIdx }
+    let onlineAnterior = 0;
+    let ultimoAvisoCompaneroMs = -Infinity;
+    let saludoRapido = null;
     let tutorialAbierto = false;
+    let focoAntesTutorial = null;
     let avisoTrasTutorial = '';
     const colaCelebraciones = [];
     let pistaInicioActiva = false;
@@ -214,6 +244,7 @@
     let zonaAnteriorIdx = -1;
     let ultimoAvisoZonaMs = 0;
     let timerPreviewEntrada = null;
+    let timerPreviewAspecto = null;
 
     // Controles (teclado + joystick tactil)
     const teclas = new Set();
@@ -233,6 +264,7 @@
     let emotesMapa = new Map();
 
     const EQUIPO_ENTRADA = { color: 'turquesa', sombrero: 'chullo', aura: 'brisa', mascota: 'estrella' };
+    const MSG_SIN_CONEXION = 'Sin conexión con Valle Chispa. Intenta de nuevo en unos segundos.';
 
     function prefiereMenosMovimiento() {
         return Boolean(typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -261,6 +293,36 @@
         }, 90);
     }
 
+    function detenerPreviewAspecto() {
+        if (timerPreviewAspecto) {
+            clearInterval(timerPreviewAspecto);
+            timerPreviewAspecto = null;
+        }
+    }
+
+    function sincronizarPreviewAspecto() {
+        const visible = Boolean(
+            previewAspecto
+            && autenticado
+            && perfil
+            && tabActivo === 'aspectos'
+            && !document.hidden
+            && !expandido
+        );
+        if (!visible || prefiereMenosMovimiento()) {
+            detenerPreviewAspecto();
+            return;
+        }
+        if (timerPreviewAspecto) return;
+        timerPreviewAspecto = setInterval(() => {
+            if (!autenticado || !perfil || tabActivo !== 'aspectos' || document.hidden || expandido) {
+                detenerPreviewAspecto();
+                return;
+            }
+            dibujarPreviewActual();
+        }, 90);
+    }
+
     function activarSacudida(amp, durMs = 180) {
         if (!debeEstarActivo() || prefiereMenosMovimiento()) return;
         const ahora = performance.now();
@@ -268,8 +330,9 @@
         sacudidaHasta = Math.max(sacudidaHasta, ahora + durMs);
     }
 
-    // Dibujo inicial de la criatura de entrada
+    // Dibujo inicial de la criatura de entrada y vista previa de aspectos
     Arte.dibujarPreviewChispin(previewEntrada, EQUIPO_ENTRADA, 0);
+    if (previewAspecto) Arte.dibujarPreviewChispin(previewAspecto, EQUIPO_ENTRADA, 0);
 
     // Desbloqueo continuo de WebAudio tras interrupciones en iOS / TikTok WebView
     const desbloquearAudioUsuario = () => AudioFx.desbloquear();
@@ -295,6 +358,18 @@
         }
     }
 
+    function borrarTokenGuardado() {
+        tokenSesion = '';
+        try {
+            if (typeof localStorage !== 'undefined') {
+                if (typeof localStorage.removeItem === 'function') localStorage.removeItem(CLAVE_TOKEN);
+                else if (typeof localStorage.setItem === 'function') localStorage.setItem(CLAVE_TOKEN, '');
+            }
+        } catch {
+            // Sin almacenamiento disponible.
+        }
+    }
+
     function tieneSesionPendiente() {
         return Boolean(leerTokenGuardado() || modoEntradaPendiente);
     }
@@ -306,11 +381,69 @@
         }
     }
 
-    function cerrarEmotes() {
+    function cerrarEmotes(devolverFoco = false) {
         if (elEmotesBandeja && !elEmotesBandeja.hidden) {
             elEmotesBandeja.hidden = true;
-            if (btnEmotesAbrir) btnEmotesAbrir.setAttribute('aria-expanded', 'false');
+            if (btnEmotesAbrir) {
+                btnEmotesAbrir.setAttribute('aria-expanded', 'false');
+                if (devolverFoco && typeof btnEmotesAbrir.focus === 'function') {
+                    btnEmotesAbrir.focus();
+                }
+            }
+            if (btnSaludoRapido && saludoRapido && saludoRapido.hasta > performance.now()) {
+                btnSaludoRapido.hidden = false;
+            }
         }
+    }
+
+    function anunciarJuegoSr(texto) {
+        if (texto && typeof window.iudexAnunciarSr === 'function') {
+            window.iudexAnunciarSr(textoSeguro(texto, 160));
+        }
+    }
+
+    function contenidoChispas(el, textoVisual, textoSr = null) {
+        const vis = textoSeguro(textoVisual, 160);
+        const sr = textoSeguro(textoSr ?? vis.replace(/\s*✨/g, ' chispas'), 200);
+        if (vis === sr) {
+            el.textContent = vis;
+            return;
+        }
+        const sVis = nodo('span', '', vis);
+        sVis.setAttribute('aria-hidden', 'true');
+        const sSr = nodo('span', 'sr-only', sr);
+        el.textContent = '';
+        el.replaceChildren(sVis, sSr);
+    }
+
+    function limpiarSaludoRapido() {
+        saludoRapido = null;
+        if (timerSaludoEmote) {
+            clearTimeout(timerSaludoEmote);
+            timerSaludoEmote = null;
+        }
+        if (btnEmotesAbrir && btnEmotesAbrir.classList) btnEmotesAbrir.classList.remove('con-saludo');
+        if (btnSaludoRapido) btnSaludoRapido.hidden = true;
+    }
+
+    function ofrecerSaludoRapido(emoteId, etiqueta, durMs = 5200) {
+        if (!emoteId) return;
+        const ahora = performance.now();
+        const textoBtn = textoSeguro(etiqueta || '¡Saludar!', 26);
+        saludoRapido = { emoteId, etiqueta: textoBtn, hasta: ahora + durMs };
+        if (btnEmotesAbrir && btnEmotesAbrir.classList) btnEmotesAbrir.classList.add('con-saludo');
+        if (btnSaludoRapido) {
+            btnSaludoRapido.textContent = textoBtn;
+            if (typeof btnSaludoRapido.setAttribute === 'function') {
+                btnSaludoRapido.setAttribute('aria-label', `${textoBtn} (responder rápido con tecla R)`);
+            }
+            btnSaludoRapido.hidden = Boolean(elEmotesBandeja && !elEmotesBandeja.hidden);
+        }
+        if (timerSaludoEmote) clearTimeout(timerSaludoEmote);
+        timerSaludoEmote = setTimeout(() => {
+            timerSaludoEmote = null;
+            limpiarSaludoRapido();
+        }, durMs);
     }
 
     function textoSeguro(valor, maxLen = 160) {
@@ -328,6 +461,42 @@
         if (clase) n.className = clase;
         if (texto !== undefined) n.textContent = textoSeguro(texto, 240);
         return n;
+    }
+
+    function textoPremioFlotante(prefijo, xp, ch) {
+        const base = ch > 0 ? `+${xp || 0} XP · +${ch} ✨` : `+${xp || 0} XP`;
+        return prefijo ? `${prefijo} ${base}` : base;
+    }
+
+    function crearMuestraColor(hex1, hex2 = null) {
+        const muestra = nodo('span', 'muestra-color');
+        muestra.setAttribute('aria-hidden', 'true');
+        const h1 = colorCssSeguro(hex1);
+        const h2 = hex2 ? colorCssSeguro(hex2, h1) : h1;
+        muestra.style.background = `linear-gradient(135deg, ${h1} 15%, ${h2} 95%)`;
+        return muestra;
+    }
+
+    function crearMuestraColorId(colorId) {
+        const col = Arte.COLORES[Arte.indiceColor(colorId)];
+        return crearMuestraColor(col ? col.hex : '#2dd4c5', col && col.hex2 ? col.hex2 : null);
+    }
+
+    function crearBarraProgreso(pct) {
+        const barra = nodo('div', 'mision-barra');
+        barra.setAttribute('aria-hidden', 'true');
+        const relleno = nodo('span');
+        relleno.style.width = `${pct}%`;
+        barra.append(relleno);
+        return barra;
+    }
+
+    function limpiarInvalidoAlEscribir(inp, alEscribir = null) {
+        if (!inp) return;
+        inp.addEventListener('input', () => {
+            if (alEscribir) alEscribir();
+            if (typeof inp.removeAttribute === 'function') inp.removeAttribute('aria-invalid');
+        });
     }
 
     function iconoSvg(id, clase = 'ic ic-peq') {
@@ -366,11 +535,17 @@
         afkAvisado = false;
         comboHastaMs = 0;
         koHastaMs = 0;
-        if (timerSaludoEmote) {
-            clearTimeout(timerSaludoEmote);
-            timerSaludoEmote = null;
-        }
-        if (btnEmotesAbrir && btnEmotesAbrir.classList) btnEmotesAbrir.classList.remove('con-saludo');
+        limpiarSaludoRapido();
+        metaEquipo = null;
+        ultSegMetaMostrado = -1;
+        salaDatos = null;
+        aliadoSeguido = null;
+        onlineAnterior = 0;
+        if (elMetaChip) elMetaChip.hidden = true;
+        if (elSalaResumen) elSalaResumen.hidden = true;
+        if (salaAbierta) pintarSala();
+        if (btnHabNova && btnHabNova.classList) btnHabNova.classList.remove('aliado-herido');
+        detenerPreviewAspecto();
         if (elHabilidades && elHabilidades.classList) elHabilidades.classList.remove('en-ko');
         ultimoEventoSemId = '';
         for (const k in hudCache) delete hudCache[k];
@@ -405,11 +580,15 @@
         cerrarEmotes();
         if (elCdImpulso) elCdImpulso.hidden = true;
         if (elCdNova) elCdNova.hidden = true;
-        if (btnHabImpulso && btnHabImpulso.classList) {
-            btnHabImpulso.classList.remove('en-recarga', 'recien-lista');
+        if (btnHabImpulso) {
+            if (btnHabImpulso.classList) btnHabImpulso.classList.remove('en-recarga', 'recien-lista');
+            if (typeof btnHabImpulso.removeAttribute === 'function') btnHabImpulso.removeAttribute('aria-disabled');
+            if (typeof btnHabImpulso.setAttribute === 'function') btnHabImpulso.setAttribute('aria-label', 'Impulso (Espacio)');
         }
-        if (btnHabNova && btnHabNova.classList) {
-            btnHabNova.classList.remove('en-recarga', 'recien-lista');
+        if (btnHabNova) {
+            if (btnHabNova.classList) btnHabNova.classList.remove('en-recarga', 'recien-lista');
+            if (typeof btnHabNova.removeAttribute === 'function') btnHabNova.removeAttribute('aria-disabled');
+            if (typeof btnHabNova.setAttribute === 'function') btnHabNova.setAttribute('aria-label', 'Onda Chispa (E)');
         }
         previewAspectoTemp = null;
         ultDx = 0;
@@ -424,10 +603,28 @@
         joy.dy = 0;
     }
 
-    function mostrarAvisoFlotante(texto) {
-        if (!elAvisos || !texto || document.hidden || (!enPantalla && !expandido)) return;
+    function sonAvisosArenaVisibles() {
+        if ((elEntrada && !elEntrada.hidden) || tutorialAbierto) return false;
+        if (expandido) return true;
+        if (!enPantalla) return false;
+        const rect = escenario.getBoundingClientRect();
+        if (!rect || rect.height <= 0) return false;
+        const bottom = Number.isFinite(rect.bottom) ? rect.bottom : rect.top + rect.height;
+        const altoVentana = window.innerHeight || 800;
+        return bottom >= 156 && rect.top <= altoVentana - 80;
+    }
+
+    function mostrarAvisoFlotante(texto, respaldoToast = false) {
+        if (!texto || document.hidden) return;
         const limpio = textoSeguro(texto, 110);
         if (!limpio) return;
+
+        if (!elAvisos || !sonAvisosArenaVisibles()) {
+            if (respaldoToast && typeof window.iudexMostrarToast === 'function') {
+                window.iudexMostrarToast(limpio);
+            }
+            return;
+        }
 
         const ahora = performance.now();
         // Evitar duplicados seguidos que tapan la pantalla
@@ -438,7 +635,7 @@
         ultimoAvisoMs = ahora;
 
         const maxAvisos = anchoLogico < 580 ? 1 : 2;
-        while (elAvisos.children.length >= maxAvisos) {
+        while (elAvisos.children.length >= maxAvisos && elAvisos.firstElementChild) {
             elAvisos.firstElementChild.remove();
         }
 
@@ -492,17 +689,24 @@
         drenarCelebraciones();
     }
 
+    function sincronizarAvisoEnArena() {
+        if (!elAvisoFs) return;
+        const mostrarEnArena = estadoConexionVisible && (expandido || !elEntrada || elEntrada.hidden);
+        elAvisoFs.hidden = !mostrarEnArena;
+    }
+
     function mostrarEstadoConexion(visible, titulo, detalle) {
+        estadoConexionVisible = Boolean(visible);
         if (elAvisoConexion) {
-            elAvisoConexion.hidden = !visible;
+            elAvisoConexion.hidden = !estadoConexionVisible;
             if (titulo && elAvisoTitulo) elAvisoTitulo.textContent = titulo;
             if (detalle && elAvisoDetalle) elAvisoDetalle.textContent = detalle;
         }
         if (elAvisoFs) {
-            elAvisoFs.hidden = !visible;
             if (elAvisoFsTexto && (titulo || detalle)) {
                 elAvisoFsTexto.textContent = titulo || detalle;
             }
+            sincronizarAvisoEnArena();
         }
     }
 
@@ -531,7 +735,7 @@
         AudioFx.activarMusica(nuevo);
         actualizarBotonMusica();
         if (autenticado) {
-            mostrarAvisoFlotante(nuevo ? 'Música ambiental activada' : 'Música ambiental silenciada');
+            mostrarAvisoFlotante(nuevo ? 'Música ambiental activada' : 'Música ambiental silenciada', true);
         }
     }
 
@@ -623,6 +827,7 @@
             enviar({ t: 'pausa', v: debePausarServidor });
         }
         sincronizarPreviewEntrada();
+        sincronizarPreviewAspecto();
     }
 
     function aplicarClasesFullscreen() {
@@ -631,6 +836,7 @@
         document.body.classList.toggle('juego-expandido', expandido);
         if (btnPantalla) btnPantalla.setAttribute('aria-pressed', String(expandido));
         actualizarBotonesSalidaFs();
+        sincronizarAvisoEnArena();
         sincronizarViewportFullscreen();
     }
 
@@ -710,8 +916,43 @@
     document.addEventListener('fullscreenchange', alCambiarFullscreen);
     document.addEventListener('webkitfullscreenchange', alCambiarFullscreen);
 
+    function fijarCargandoEntrada(cargando) {
+        if (!btnEntrarJuego) return;
+        if (typeof btnEntrarJuego.setAttribute === 'function') {
+            btnEntrarJuego.setAttribute('aria-busy', String(Boolean(cargando)));
+        }
+        btnEntrarJuego.textContent = cargando ? 'Entrando…' : 'Jugar ahora';
+    }
+
+    function fijarErrorEntrada(texto, campoObjetivo = null) {
+        const hayError = Boolean(texto);
+        if (errorEntrada) {
+            if (hayError) errorEntrada.textContent = textoSeguro(texto, 140);
+            errorEntrada.hidden = !hayError;
+        }
+        for (const inp of [inputApodoIni, inputCodigoIni, inputCodigoPanel]) {
+            if (!inp) continue;
+            const marcar = hayError && campoObjetivo === inp;
+            if (marcar && typeof inp.setAttribute === 'function') inp.setAttribute('aria-invalid', 'true');
+            else if (!marcar && typeof inp.removeAttribute === 'function') inp.removeAttribute('aria-invalid');
+        }
+    }
+
+    function fijarProgresoBarra(elRelleno, actual, maximo, claveCache) {
+        const padre = elRelleno && elRelleno.parentElement;
+        if (!padre || typeof padre.setAttribute !== 'function') return;
+        const v = Math.max(0, Math.round(Number(actual) || 0));
+        const m = Math.max(1, Math.round(Number(maximo) || 1));
+        const clave = `${v}/${m}`;
+        if (hudCache[claveCache] === clave) return;
+        hudCache[claveCache] = clave;
+        padre.setAttribute('aria-valuemax', String(m));
+        padre.setAttribute('aria-valuenow', String(Math.min(v, m)));
+    }
+
     // --- Tutorial de 10 segundos (pausa al jugador para que nunca reciba dano mientras lee) ---
     function abrirTutorial() {
+        focoAntesTutorial = document.activeElement || null;
         tutorialAbierto = true;
         cerrarEmotes();
         if (elTutorial) elTutorial.hidden = false;
@@ -721,6 +962,9 @@
             teclas.clear();
             soltarJoystick(null);
             sincronizarEstadoActivo();
+        }
+        if (btnCerrarTutorial && typeof btnCerrarTutorial.focus === 'function') {
+            btnCerrarTutorial.focus();
         }
     }
 
@@ -742,10 +986,22 @@
             mostrarAvisoFlotante(pend);
         }
         sincronizarEstadoActivo();
+        const devolver = focoAntesTutorial;
+        focoAntesTutorial = null;
+        if (devolver && devolver.isConnected !== false && typeof devolver.focus === 'function') {
+            devolver.focus();
+        } else if (btnAbrirTutorial && typeof btnAbrirTutorial.focus === 'function') {
+            btnAbrirTutorial.focus();
+        }
     }
 
     if (btnAbrirTutorial) btnAbrirTutorial.addEventListener('click', abrirTutorial);
     if (btnCerrarTutorial) btnCerrarTutorial.addEventListener('click', cerrarTutorial);
+    if (elTutorial) {
+        elTutorial.addEventListener('click', (e) => {
+            if (e.target === elTutorial) cerrarTutorial();
+        });
+    }
 
     // --- Conexion WebSocket, deteccion de socket colgado y reconexion automatica ---
     function urlWs() {
@@ -783,13 +1039,34 @@
         }
     }
 
-    function reconectarPorFallo(titulo, detalle) {
-        cerrarSocketActual(4008, 'Tiempo agotado');
+    function detenerSesionEnCurso(codigo, razon) {
+        if (codigo !== undefined) {
+            cerrarSocketActual(codigo, razon);
+        } else {
+            conectado = false;
+            autenticado = false;
+            ws = null;
+            detenerVigilia();
+        }
         detenerBucle();
         AudioFx.detenerMusica();
         limpiarEstadoMundo();
+    }
+
+    function notificarErrorEntradaPendiente(msgErr) {
+        if (!autenticado && elEntrada && !elEntrada.hidden && modoEntradaPendiente) {
+            fijarErrorEntrada(msgErr);
+            if ((!enPantalla && !expandido) || recuperacionDesdePanel) mostrarAvisoFlotante(msgErr, true);
+        }
+    }
+
+    function reconectarPorFallo(titulo, detalle) {
+        detenerSesionEnCurso(4008, 'Tiempo agotado');
+        fijarCargandoEntrada(false);
         if (elOnline) elOnline.textContent = '—';
         mostrarEstadoConexion(true, titulo, detalle);
+        const baseErr = String(titulo || 'Sin conexión con Valle Chispa').replace(/[.…]+$/, '');
+        notificarErrorEntradaPendiente(`${baseErr}. Reintentando…`);
         programarReconexion();
     }
 
@@ -856,17 +1133,16 @@
     function conectar(forzar = false) {
         if (typeof navigator !== 'undefined' && navigator.onLine === false) {
             reconexionPendiente = !pausaManualPorCodigo && tieneSesionPendiente();
+            fijarCargandoEntrada(false);
             mostrarEstadoConexion(true, 'Sin conexión a internet', 'Volveremos a conectar automáticamente apenas regrese la señal.');
+            notificarErrorEntradaPendiente('Sin conexión a internet. Reintentaremos al volver la señal.');
             return;
         }
         if (!forzar && ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
             return;
         }
         if (forzar && ws) {
-            cerrarSocketActual(1000, 'Reintento');
-            detenerBucle();
-            AudioFx.detenerMusica();
-            limpiarEstadoMundo();
+            detenerSesionEnCurso(1000, 'Reintento');
         }
         limpiarTimerReconexion();
         reconexionPendiente = false;
@@ -877,7 +1153,9 @@
         try {
             socket = new WebSocket(urlWs());
         } catch {
+            fijarCargandoEntrada(false);
             mostrarEstadoConexion(true, 'Servidor del juego no disponible', 'El resto de la web funciona con normalidad. Puedes reintentar en unos segundos.');
+            notificarErrorEntradaPendiente('Servidor del juego no disponible ahora. Reintentando…');
             programarReconexion();
             return;
         }
@@ -894,6 +1172,8 @@
             graciaConexionHastaMs = ultimoMensajeServidorMs + 6000;
             mostrarEstadoConexion(false);
             if (modoEntradaPendiente) {
+                fijarErrorEntrada('');
+                if (modoEntradaPendiente.t === 'hola') fijarCargandoEntrada(true);
                 enviar(modoEntradaPendiente);
             } else {
                 const token = leerTokenGuardado();
@@ -918,13 +1198,8 @@
 
         socket.addEventListener('close', (ev) => {
             if (socket !== ws) return;
-            conectado = false;
-            autenticado = false;
-            ws = null;
-            detenerVigilia();
-            detenerBucle();
-            AudioFx.detenerMusica();
-            limpiarEstadoMundo();
+            detenerSesionEnCurso();
+            fijarCargandoEntrada(false);
             if (elOnline) elOnline.textContent = '—';
             if (ev.code === 4000) {
                 pausaManualPorCodigo = true;
@@ -955,6 +1230,11 @@
                     sinRed
                         ? 'Volveremos a conectar automáticamente apenas regrese la señal.'
                         : 'Reintentando automáticamente… La página principal, el horario y los enlaces siguen funcionando.'
+                );
+                notificarErrorEntradaPendiente(
+                    sinRed
+                        ? 'Sin conexión a internet. Reintentaremos al volver la señal.'
+                        : 'No se pudo conectar con Valle Chispa. Reintentando…'
                 );
                 programarReconexion();
             } else {
@@ -996,7 +1276,9 @@
             if (particulas.length >= MAX_PARTICULAS) particulas.shift();
             const ang = Math.random() * Math.PI * 2;
             const vel = velMin + Math.random() * (velMax - velMin);
-            const f = forma === 'mixto' ? (i % 3 === 0 ? 'estrella' : i % 3 === 1 ? 'rombo' : 'punto') : forma;
+            const f = forma === 'mixto'
+                ? (i % 4 === 0 ? 'estrella' : i % 4 === 1 ? 'chispa' : i % 4 === 2 ? 'rombo' : 'punto')
+                : forma;
             particulas.push({
                 x,
                 y,
@@ -1019,7 +1301,8 @@
         ultimoEventoSemId = claveEv;
         if (elEventoChip) {
             if (evSem && evSem.etiquetaCorta) {
-                elEventoChip.textContent = `Semana: ${textoSeguro(evSem.etiquetaCorta, 44)}`;
+                const txtEv = `Semana: ${textoSeguro(evSem.etiquetaCorta, 44)}`;
+                contenidoChispas(elEventoChip, txtEv, txtEv.replace(/\s*✨/g, ' chispas'));
                 elEventoChip.hidden = false;
             } else {
                 elEventoChip.hidden = true;
@@ -1033,7 +1316,7 @@
                 titulo.append(iconoSvg('ic-estrella', 'ic ic-peq'), document.createTextNode(`Evento semanal: ${textoSeguro(evSem.nombre, 60)}`));
                 caja.replaceChildren(
                     titulo,
-                    nodo('span', '', `${evSem.desc} · Cambia cada lunes 00:00 BO`)
+                    nodo('span', '', `${evSem.desc} · Cambia cada lunes a las 00:00 (hora de Bolivia)`)
                 );
             } else {
                 caja.hidden = true;
@@ -1046,9 +1329,16 @@
         if (!msg || typeof msg !== 'object') return;
         switch (msg.t) {
             case 'bienvenida': {
+                const estabaAutenticado = autenticado;
+                const vinoDePanel = recuperacionDesdePanel;
+                recuperacionDesdePanel = false;
+                apodoPendiente = '';
                 limpiarEstadoMundo();
                 autenticado = true;
                 modoEntradaPendiente = null;
+                fijarCargandoEntrada(false);
+                if (inputCodigoIni) inputCodigoIni.value = '';
+                if (inputCodigoPanel) inputCodigoPanel.value = '';
                 catalogo = msg.catalogo;
                 mapaRadio = (catalogo && catalogo.mapaRadio) || 1150;
                 perfil = msg.perfil;
@@ -1067,9 +1357,7 @@
                     ultimoCodigoMostrado = msg.codigoRecuperacion;
                     mostrarCodigoRecuperacion(msg.codigoRecuperacion);
                     if (debeMostrarTutorial) {
-                        avisoTrasTutorial = 'Cuenta lista. Guarda tu código en Cuenta.';
-                    } else {
-                        mostrarAvisoFlotante('Cuenta lista. Guarda tu código en Cuenta.');
+                        avisoTrasTutorial = 'Cuenta lista. Guarda tu código en la pestaña Cuenta.';
                     }
                 } else {
                     ultimoCodigoMostrado = '';
@@ -1099,14 +1387,24 @@
                 if (elEmotesCaja) elEmotesCaja.hidden = false;
                 if (elHabilidades) elHabilidades.hidden = false;
                 if (elTeclasAyuda) elTeclasAyuda.hidden = false;
-                if (errorEntrada) errorEntrada.hidden = true;
+                fijarErrorEntrada('');
                 actualizarBotonesSalidaFs();
+                sincronizarAvisoEnArena();
 
                 enPantalla = estaEscenarioVisible();
+                if ((estabaAutenticado || vinoDePanel) && perfil && perfil.apodo) {
+                    mostrarAvisoFlotante(`Progreso cargado: ${perfil.apodo}.`, true);
+                } else if (msg.codigoRecuperacion && !debeMostrarTutorial) {
+                    mostrarAvisoFlotante('Cuenta lista. Guarda tu código en la pestaña Cuenta.');
+                }
                 actualizarEventoSemanal();
                 actualizarHudPerfil();
                 actualizarObjetivoEnPantalla();
                 pintarPaneles();
+                if (salaAbierta) {
+                    pintarSala();
+                    pedirSala(true);
+                }
                 ajustarTamanoCanvas();
                 if (cerrandoTeclado) {
                     if (timerAjusteFs) clearTimeout(timerAjusteFs);
@@ -1142,7 +1440,12 @@
             }
             case 'perfil': {
                 const nivelAntes = perfil ? perfil.nivel : 1;
+                const apodoAntes = perfil ? perfil.apodo : '';
                 perfil = msg.perfil;
+                if (apodoPendiente && inputNuevoApodo && (perfil.apodo !== apodoAntes || perfil.apodo.toLowerCase() === apodoPendiente.toLowerCase())) {
+                    inputNuevoApodo.value = '';
+                    apodoPendiente = '';
+                }
                 if (perfil.nivel > nivelAntes && debeEstarActivo()) {
                     AudioFx.tocar('nivel');
                 }
@@ -1158,25 +1461,46 @@
                 pintarPanelActivoSiSucio();
                 break;
             }
+            case 'sala': {
+                salaDatos = msg.sala || null;
+                if (salaAbierta) pintarSala();
+                break;
+            }
             case 'codigo': {
                 if (msg.codigoRecuperacion) {
                     ultimoCodigoMostrado = msg.codigoRecuperacion;
                     mostrarCodigoRecuperacion(msg.codigoRecuperacion);
-                    mostrarAvisoFlotante('Nuevo código de recuperación generado.');
+                    mostrarAvisoFlotante('Nuevo código de recuperación generado.', true);
                 }
                 break;
             }
             case 'aviso': {
-                mostrarAvisoFlotante(msg.texto);
+                recuperacionDesdePanel = false;
+                const desdePanel = performance.now() - ultimoInteractPanelMs < 5000;
+                mostrarAvisoFlotante(msg.texto, desdePanel);
                 break;
             }
             case 'error': {
+                const vinoDePanel = recuperacionDesdePanel;
                 modoEntradaPendiente = null;
+                recuperacionDesdePanel = false;
+                fijarCargandoEntrada(false);
+                if (msg.codigo === 'token') {
+                    borrarTokenGuardado();
+                }
+                const msgErr = msg.texto || 'No se pudo completar la acción.';
+                const campoErr = msg.codigo === 'recuperar'
+                    ? (vinoDePanel ? inputCodigoPanel : inputCodigoIni)
+                    : msg.codigo === 'apodo'
+                        ? inputApodoIni
+                        : null;
                 if (errorEntrada && elEntrada && !elEntrada.hidden) {
-                    errorEntrada.textContent = textoSeguro(msg.texto || 'No se pudo completar la acción.', 140);
-                    errorEntrada.hidden = false;
+                    fijarErrorEntrada(msgErr, campoErr);
+                    if (vinoDePanel || (msg.codigo !== 'token' && !enPantalla && !expandido)) {
+                        mostrarAvisoFlotante(msgErr, true);
+                    }
                 } else {
-                    mostrarAvisoFlotante(msg.texto || 'No se pudo completar la acción.');
+                    mostrarAvisoFlotante(msgErr, true);
                 }
                 break;
             }
@@ -1192,10 +1516,21 @@
             hudCache.bonoVivo = enVivoJuego;
             elBonoVivo.hidden = !enVivoJuego;
         }
-        const onlineStr = String(msg.on || 1);
+        const onlineNum = Math.max(1, Number(msg.on) || 1);
+        const onlineStr = String(onlineNum);
         if (elOnline && hudCache.online !== onlineStr) {
             hudCache.online = onlineStr;
             elOnline.textContent = onlineStr;
+            if (salaAbierta && !document.hidden) pedirSala(false);
+        }
+        if (onlineAnterior === 1 && onlineNum >= 2 && !document.hidden && (enPantalla || expandido) && (ahora - ultimoAvisoCompaneroMs >= 30000)) {
+            ultimoAvisoCompaneroMs = ahora;
+            mostrarAvisoFlotante('¡Llegó un compañero al valle! Acércate para jugar en equipo');
+        }
+        onlineAnterior = onlineNum;
+        if (onlineNum <= 1 && aliadoSeguido) {
+            aliadoSeguido = null;
+            if (salaAbierta) pintarSala();
         }
 
         // Latido ligero en pausa: actualiza estado mínimo sin tocar ni borrar entidades del mundo
@@ -1229,6 +1564,7 @@
                     sombreroIdx: m[4],
                     auraIdx: m[5],
                     mascotaIdx: m[6],
+                    estilo: ESTILO_POR_IDX[m[7] || 0] || '',
                 });
             }
         }
@@ -1418,9 +1754,10 @@
         // Jefe gigante
         const jefeAntes = Boolean(jefe);
         if (Array.isArray(msg.j) && Number.isFinite(msg.j[2]) && Number.isFinite(msg.j[3])) {
-            const [id, dorado, x, y, hp, mhp, flags] = msg.j;
+            const [id, dorado, x, y, hp, mhp, flags, equipoJ = 0] = msg.j;
+            const eqJefe = Math.max(0, Number(equipoJ) || 0);
             if (!jefe || jefe.id !== id) {
-                jefe = { id, dorado: dorado === 1, x, y, tx: x, ty: y, hp, mhp, flags: flags || 0 };
+                jefe = { id, dorado: dorado === 1, x, y, tx: x, ty: y, hp, mhp, flags: flags || 0, equipo: eqJefe };
             } else {
                 jefe.dorado = dorado === 1;
                 jefe.tx = x;
@@ -1428,6 +1765,7 @@
                 jefe.hp = hp;
                 jefe.mhp = mhp;
                 jefe.flags = flags || 0;
+                jefe.equipo = eqJefe;
             }
             if (!jefeAnteriorActivo) {
                 jefeAnteriorActivo = true;
@@ -1451,14 +1789,16 @@
         // Destello de Zona entre jefes
         const destelloAntes = Boolean(destello);
         const destelloSegAntes = destello ? destello.seg : -1;
+        const destelloEqAntes = destello ? (destello.equipo || 0) : 0;
         if (Array.isArray(msg.dz) && Number.isFinite(msg.dz[1]) && Number.isFinite(msg.dz[2])) {
-            const [zonaIdx, dx, dy, seg] = msg.dz;
+            const [zonaIdx, dx, dy, seg, equipoDz = 0] = msg.dz;
             const zInfo = catalogo && Array.isArray(catalogo.zonas) ? catalogo.zonas[zonaIdx] : null;
             destello = {
                 zonaIdx,
                 x: dx,
                 y: dy,
                 seg,
+                equipo: Math.max(0, Number(equipoDz) || 0),
                 nombre: zInfo ? zInfo.nombre : 'Zona',
                 color: zInfo ? zInfo.color : '#fde047',
             };
@@ -1471,13 +1811,49 @@
             destelloAnteriorZona = -1;
         }
 
+        // Meta en Equipo compartida (solo llega en delta cuando cambia)
+        if (msg.mt === 0) {
+            metaEquipo = null;
+            ultSegMetaMostrado = -1;
+            actualizarHudMeta();
+            marcarPanelesSucios(['misiones']);
+            pintarPanelActivoSiSucio();
+        } else if (Array.isArray(msg.mt)) {
+            const [mIdx, mAct, mTot, mContrib = 0, mMi = 0] = msg.mt;
+            const defM = catalogo && Array.isArray(catalogo.metasEquipo) ? catalogo.metasEquipo[mIdx] : null;
+            const expiraPrev = metaEquipo && metaEquipo.idx === mIdx ? (metaEquipo.expiraMs || 0) : 0;
+            const expiraMs = Number.isFinite(msg.mtt) && msg.mtt > 0 ? ahora + msg.mtt * 1000 : expiraPrev;
+            metaEquipo = {
+                idx: mIdx,
+                titulo: defM ? defM.titulo : 'Meta en equipo',
+                desc: defM ? defM.desc : 'Completen el reto entre todos',
+                minAporte: Math.max(1, Number(defM && defM.minAporte) || 1),
+                xpPremio: Math.max(0, Number(defM && defM.xp) || 40),
+                chPremio: Math.max(0, Number(defM && defM.chispas) || 18),
+                actual: Math.max(0, Number(mAct) || 0),
+                meta: Math.max(1, Number(mTot) || 1),
+                contrib: Math.max(0, Number(mContrib) || 0),
+                miAporte: Math.max(0, Number(mMi) || 0),
+                expiraMs,
+            };
+            ultSegMetaMostrado = -1;
+            actualizarHudMeta();
+            marcarPanelesSucios(['misiones']);
+            pintarPanelActivoSiSucio();
+        }
+
         AudioFx.fijarAmbiente({ enVivo: enVivoJuego, jefe: Boolean(jefe) });
 
         if (!document.hidden && Array.isArray(msg.me)) {
             actualizarHudDinamico(msg.bi || 0);
         }
-        if (jefeAntes !== Boolean(jefe) || destelloAntes !== Boolean(destello) || (destello && destello.seg !== destelloSegAntes)) {
+        if (
+            jefeAntes !== Boolean(jefe)
+            || destelloAntes !== Boolean(destello)
+            || (destello && (destello.seg !== destelloSegAntes || (destello.equipo || 0) !== destelloEqAntes))
+        ) {
             actualizarObjetivoEnPantalla();
+            if (jefeAntes !== Boolean(jefe)) actualizarHudMeta();
             if (!document.hidden && jefeAntes !== Boolean(jefe)) medirHudAbajo();
         }
 
@@ -1508,10 +1884,10 @@
                 agregarEfecto({ tipo: 'h', x: ev.x, y: ev.y, d: ev.d, crit: ev.crit, ini: ahora, dur: 680 });
                 emitirParticulas(
                     ev.x, ev.y + 8,
-                    ev.crit ? 7 : 3,
+                    ev.crit ? 8 : 3,
                     ev.crit ? ['#fde047', '#ff8419', '#ffffff'] : ['#ffffff', '#cbd5e1'],
-                    35, 105, 340,
-                    ev.crit ? 'estrella' : 'punto'
+                    42, 125, 340,
+                    ev.crit ? 'mixto' : 'chispa'
                 );
                 if (esPropio) AudioFx.tocar('golpe');
                 break;
@@ -1524,11 +1900,74 @@
                     AudioFx.tocar('dano');
                 }
                 break;
-            case 'hl':
+            case 'hl': {
                 if (!activoVisual) break;
-                agregarEfecto({ tipo: 'hl', x: ev.x, y: ev.y, v: ev.v, ini: ahora, dur: 720 });
+                const miId = perfil ? perfil.id : 0;
+                const deOtro = Boolean(ev.de && miId && ev.pid === miId && ev.de !== miId);
+                const metaSanador = deOtro ? metas.get(ev.de) : null;
+                const apodoSanador = metaSanador && metaSanador.apodo ? metaSanador.apodo : '';
+                agregarEfecto({ tipo: 'hl', x: ev.x, y: ev.y, v: ev.v, deApodo: apodoSanador, ini: ahora, dur: 820 });
+                if (ev.de && ev.de !== ev.pid) {
+                    const origen = ev.de === miId ? yo : remotos.get(ev.de);
+                    const destino = ev.pid === miId ? yo : remotos.get(ev.pid);
+                    if (origen && destino) {
+                        agregarEfecto({ tipo: 'hbeam', x1: origen.x, y1: origen.y, x2: destino.x, y2: destino.y, ini: ahora, dur: 520 });
+                    }
+                }
+                if (deOtro) {
+                    ofrecerSaludoRapido('gracias', apodoSanador ? `¡Gracias ${apodoSanador}!` : '¡Dar gracias!', 5400);
+                }
                 if (esPropio) AudioFx.tocar('curar');
                 break;
+            }
+            case 'res': {
+                if (!activoVisual) break;
+                const miId = perfil ? perfil.id : 0;
+                const origenR = ev.de === miId ? yo : remotos.get(ev.de);
+                const destinoR = ev.pid === miId ? yo : remotos.get(ev.pid);
+                if (origenR && destinoR) {
+                    agregarEfecto({ tipo: 'hbeam', x1: origenR.x, y1: origenR.y, x2: destinoR.x, y2: destinoR.y, ini: ahora, dur: 640 });
+                }
+                agregarEfecto({ tipo: 'resfx', x: ev.x, y: ev.y, ini: ahora, dur: 620 });
+                emitirParticulas(ev.x, ev.y, 14, ['#34d399', '#fde047', '#ffffff'], 45, 145, 520, 'estrella');
+                if (miId && ev.pid === miId) {
+                    const metaResc = ev.de ? metas.get(ev.de) : null;
+                    const nomResc = metaResc && metaResc.apodo ? metaResc.apodo : '';
+                    agregarEfecto({
+                        tipo: 'restxt',
+                        x: ev.x,
+                        y: ev.y - 26,
+                        texto: nomResc ? `¡Rescatado por ${nomResc}!` : '¡Rescatado!',
+                        col: '#a7f3d0',
+                        ini: ahora,
+                        dur: 1000,
+                    });
+                    ofrecerSaludoRapido('gracias', nomResc ? `¡Gracias ${nomResc}!` : '¡Dar gracias!', 5600);
+                    AudioFx.tocar('curar');
+                } else if (miId && ev.de === miId) {
+                    const metaSalv = metas.get(ev.pid);
+                    const nomSalv = metaSalv && metaSalv.apodo ? metaSalv.apodo : 'aliado';
+                    const lblRes = (ev.xp || ev.ch)
+                        ? textoPremioFlotante('¡Rescate!', ev.xp, ev.ch)
+                        : `¡Rescataste a ${nomSalv}!`;
+                    agregarEfecto({ tipo: 'restxt', x: ev.x, y: ev.y - 28, texto: lblRes, col: '#6ee7b7', ini: ahora, dur: 980 });
+                    AudioFx.tocar('saludo');
+                }
+                break;
+            }
+            case 'jn_in': {
+                if (!activoVisual || esPropio) break;
+                agregarEfecto({ tipo: 'em', x: ev.x, y: ev.y, tono: 'saludo', ini: ahora, dur: 640 });
+                emitirParticulas(ev.x, ev.y, 8, ['#2dd4c5', '#fef08a', '#ffffff'], 35, 110, 420, 'estrella');
+                if (Number.isFinite(ev.x) && Number.isFinite(ev.y) && Math.hypot(ev.x - yo.x, ev.y - yo.y) <= 280) {
+                    if (!(saludoRapido && saludoRapido.hasta > ahora)) {
+                        const metaJn = metas.get(ev.pid);
+                        const nomJn = metaJn && metaJn.apodo ? metaJn.apodo : '';
+                        ofrecerSaludoRapido('hola', nomJn ? `¡Hola ${nomJn}!` : '¡Saludar!', 5200);
+                    }
+                }
+                break;
+            }
             case 'hlb':
                 if (!activoVisual || !esPropio) break;
                 agregarEfecto({ tipo: 'hlb', x: ev.x, y: ev.y, xp: ev.xp || 0, ch: ev.ch || 0, ini: ahora, dur: 860 });
@@ -1546,15 +1985,18 @@
                 emitirParticulas(ev.x, ev.y, 10, ['#2dd4c5', '#fde047', '#ffffff'], 45, 130, 460, 'estrella');
                 emitirParticulas(ev.tx, ev.ty, 10, ['#2dd4c5', '#fde047', '#ffffff'], 45, 130, 460, 'estrella');
                 if (esPropio) {
-                    agregarEfecto({
-                        tipo: 'saltxt',
-                        x: Math.round((ev.x + ev.tx) / 2),
-                        y: Math.round((ev.y + ev.ty) / 2) - 24,
-                        xp: ev.xp || 0,
-                        ch: ev.ch || 0,
-                        ini: ahora,
-                        dur: 960,
-                    });
+                    const cobroYo = !ev.solo1 || (perfil && ev.pid === perfil.id);
+                    if (cobroYo) {
+                        agregarEfecto({
+                            tipo: 'saltxt',
+                            x: Math.round((ev.x + ev.tx) / 2),
+                            y: Math.round((ev.y + ev.ty) / 2) - 24,
+                            xp: ev.xp || 0,
+                            ch: ev.ch || 0,
+                            ini: ahora,
+                            dur: 960,
+                        });
+                    }
                     AudioFx.tocar('saludo');
                 }
                 break;
@@ -1571,7 +2013,7 @@
                 }
                 if (esPropio) {
                     if (ev.xp || ev.ch) {
-                        agregarEfecto({ tipo: 'mktxt', x: ev.x, y: ev.y - 10, xp: ev.xp || 0, ch: ev.ch || 0, ini: ahora, dur: 760 });
+                        agregarEfecto({ tipo: 'mktxt', x: ev.x, y: ev.y - 10, xp: ev.xp || 0, ch: ev.ch || 0, as: Boolean(ev.as), ini: ahora, dur: 780 });
                     }
                     AudioFx.tocar('muerteMonstruo', yo.combo);
                 }
@@ -1584,7 +2026,7 @@
                     danoFlashHasta = ahora + 340;
                     activarSacudida(4.5, 220);
                     AudioFx.tocar('ko');
-                    mostrarAvisoFlotante('¡Caíste! Reapareciendo en 3s en la Plaza…');
+                    mostrarAvisoFlotante('¡Caíste! Reapareces en 3 s en la Plaza…');
                 }
                 break;
             case 'dz': {
@@ -1621,7 +2063,7 @@
             case 'd':
                 if (!activoVisual) break;
                 agregarEfecto({ tipo: 'd', x: ev.x, y: ev.y, ini: ahora, dur: 320 });
-                emitirParticulas(ev.x, ev.y, 7, ['#ff8419', '#fde047'], 40, 110, 320, 'rombo');
+                emitirParticulas(ev.x, ev.y, 8, ['#ff8419', '#fde047', '#ffffff'], 45, 125, 320, 'chispa');
                 if (esPropio) AudioFx.tocar('impulso');
                 break;
             case 'c':
@@ -1679,6 +2121,20 @@
                     const equipoTxt = ev.eq >= 2 ? ` · En equipo (×${ev.eq})` : '';
                     const extra = ev.corona ? ' · ¡Corona y Halo!' : '';
                     mostrarCelebracion(titulo, `+${ev.xp || 0} XP · +${ev.ch || 0} ✨${equipoTxt}${extra}`);
+                    if (ev.eq >= 2) ofrecerSaludoRapido('gg', '¡GG en equipo!', 6000);
+                }
+                break;
+            case 'mwin':
+                if (activoVisual) {
+                    agregarEfecto({ tipo: 'lv', x: ev.x, y: ev.y, ini: ahora, dur: 760 });
+                    emitirParticulas(ev.x, ev.y, 20, ['#2dd4c5', '#fde047', '#ff8419', '#ffffff'], 65, 180, 680, 'estrella');
+                }
+                if (esPropio) {
+                    const defM = catalogo && Array.isArray(catalogo.metasEquipo) ? catalogo.metasEquipo[ev.id] : null;
+                    const nomM = defM ? defM.titulo : 'Meta cumplida';
+                    const eqTxt = ev.eq >= 2 ? ` · En equipo (×${ev.eq})` : '';
+                    mostrarCelebracion('¡META EN EQUIPO!', `${nomM} · +${ev.xp || 0} XP · +${ev.ch || 0} ✨${eqTxt}`, 'mision');
+                    if (ev.eq >= 2) ofrecerSaludoRapido('equipo', '¡Buen equipo!', 6000);
                 }
                 break;
             case 'rc':
@@ -1737,16 +2193,33 @@
                             if (primero !== undefined) emotesActivos.delete(primero);
                         }
                     }
-                    emotesActivos.set(ev.pid, { texto, hasta: ahora + 3000 });
+                    const tonoEm = ev.id === 'cuidado' ? 'alerta' : ev.id === 'jefe' ? 'jefe' : 'saludo';
+                    emotesActivos.set(ev.pid, { id: ev.id, texto, tono: tonoEm, hasta: ahora + 3200 });
+                    agregarEfecto({ tipo: 'em', x: ev.x, y: ev.y, tono: tonoEm, ini: ahora, dur: 580 });
                     AudioFx.tocar('emote');
-                    if (!esPropio && btnEmotesAbrir && btnEmotesAbrir.classList && Number.isFinite(ev.x) && Number.isFinite(ev.y)) {
+                    if (!esPropio && Number.isFinite(ev.x) && Number.isFinite(ev.y)) {
                         if (Math.hypot(ev.x - yo.x, ev.y - yo.y) <= 280) {
-                            btnEmotesAbrir.classList.add('con-saludo');
-                            if (timerSaludoEmote) clearTimeout(timerSaludoEmote);
-                            timerSaludoEmote = setTimeout(() => {
-                                timerSaludoEmote = null;
-                                if (btnEmotesAbrir && btnEmotesAbrir.classList) btnEmotesAbrir.classList.remove('con-saludo');
-                            }, 4200);
+                            const metaEm = metas.get(ev.pid);
+                            const nomEm = metaEm && metaEm.apodo ? metaEm.apodo : '';
+                            const respId = ev.id === 'jefe'
+                                ? 'jefe'
+                                : ev.id === 'equipo' || ev.id === 'gg' || ev.id === 'gracias'
+                                    ? 'equipo'
+                                    : ev.id === 'cuidado'
+                                        ? 'gracias'
+                                        : ev.id === 'iudex'
+                                            ? 'iudex'
+                                            : ev.id === 'jaja'
+                                                ? 'jaja'
+                                                : 'hola';
+                            const etqResp = ev.id === 'jefe'
+                                ? '¡A por el jefe!'
+                                : ev.id === 'equipo' || ev.id === 'gg' || ev.id === 'gracias'
+                                    ? '¡Buen equipo!'
+                                    : ev.id === 'cuidado'
+                                        ? '¡Gracias!'
+                                        : nomEm ? `¡Hola ${nomEm}!` : '¡Saludar!';
+                            ofrecerSaludoRapido(respId, etqResp, 5200);
                         }
                     }
                 }
@@ -1779,9 +2252,13 @@
         if (!perfil) return;
         if (elNivel) elNivel.textContent = `Nv. ${perfil.nivel}`;
         if (elChispas) elChispas.textContent = perfil.chispas.toLocaleString('es-BO');
+        if (btnHudChispas && typeof btnHudChispas.setAttribute === 'function') {
+            btnHudChispas.setAttribute('aria-label', `Chispas: ${perfil.chispas.toLocaleString('es-BO')}. Toca para ver mejoras y estilo`);
+        }
         const xpPct = Math.max(0, Math.min(100, (perfil.xp / Math.max(1, perfil.xpSiguiente)) * 100));
         if (elXpBarra) elXpBarra.style.width = `${xpPct.toFixed(1)}%`;
         if (elXpTexto) elXpTexto.textContent = `${perfil.xp}/${perfil.xpSiguiente} XP`;
+        fijarProgresoBarra(elXpBarra, perfil.xp, perfil.xpSiguiente, 'ariaXp');
         if (
             previewAspectoTemp
             && perfil.desbloqueados
@@ -1825,6 +2302,11 @@
     function actualizarObjetivoEnPantalla() {
         if (!elObjetivoTexto || !perfil) return;
         elObjetivoTexto.classList.remove('es-jefe', 'es-completo', 'es-destello', 'ocultar-movil-jefe');
+        const fijarLabelObj = (txt) => {
+            if (typeof elObjetivoTexto.setAttribute === 'function') {
+                elObjetivoTexto.setAttribute('aria-label', textoSeguro(txt, 160));
+            }
+        };
 
         if (jefe) {
             fijarAccionObjetivo('');
@@ -1832,6 +2314,7 @@
             elObjetivoTexto.textContent = jefe.dorado
                 ? 'Vence al Coloso Dorado en equipo'
                 : 'Derrota al Coloso Umbral en equipo';
+            fijarLabelObj(elObjetivoTexto.textContent);
             return;
         }
 
@@ -1839,15 +2322,18 @@
             fijarAccionObjetivo('');
             elObjetivoTexto.classList.add('es-destello');
             const dentroDz = yo.listo && Math.hypot(yo.x - destello.x, yo.y - destello.y) <= 170;
+            const eqDz = destello.equipo >= 2 ? ` ×${destello.equipo}` : '';
             elObjetivoTexto.textContent = dentroDz
-                ? `En Destello (${destello.seg}s) · ¡Gemas y bono en equipo!`
-                : `Destello en ${destello.nombre} (${destello.seg}s) · ¡Gemas doradas!`;
+                ? `En Destello${eqDz} (${destello.seg}s) · ¡Gemas y bono en equipo!`
+                : `Destello${eqDz} en ${destello.nombre} (${destello.seg}s) · ¡Gemas doradas!`;
+            fijarLabelObj(elObjetivoTexto.textContent.replace(/\((\d+)s\)/, '($1 segundos)'));
             return;
         }
 
         if (catalogo && perfil.nivel >= (catalogo.nivelEstilo || 5) && !perfil.estilo) {
             fijarAccionObjetivo('mejoras');
-            elObjetivoTexto.textContent = '¡Elige tu estilo Nv. 5 en Mejoras!';
+            elObjetivoTexto.textContent = '¡Elige tu estilo de nivel 5 en Mejoras!';
+            fijarLabelObj('Elige tu estilo de nivel 5. Abrir pestaña Mejoras');
             return;
         }
 
@@ -1856,6 +2342,7 @@
             fijarAccionObjetivo('misiones');
             const m = pendientes.find((x) => x.id !== 'jefe_danio') || pendientes[0];
             elObjetivoTexto.textContent = `${m.titulo} ${m.actual}/${m.meta} · +${m.chispas}✨`;
+            fijarLabelObj(`Misión: ${m.titulo}, ${m.actual} de ${m.meta}, premio ${m.chispas} chispas. Abrir pestaña Misiones`);
             return;
         }
 
@@ -1867,10 +2354,59 @@
             elObjetivoTexto.textContent = meta > 1
                 ? `Logro: ${logro.titulo} ${actual}/${meta} · +${logro.chispas}✨`
                 : `Logro: ${logro.titulo} · +${logro.chispas}✨`;
+            fijarLabelObj(
+                meta > 1
+                    ? `Próximo logro: ${logro.titulo}, ${actual} de ${meta}, premio ${logro.chispas} chispas. Abrir pestaña Logros`
+                    : `Próximo logro: ${logro.titulo}, premio ${logro.chispas} chispas. Abrir pestaña Logros`
+            );
         } else {
             fijarAccionObjetivo('ranking');
             elObjetivoTexto.classList.add('es-completo');
             elObjetivoTexto.textContent = '¡Misiones y logros al día!';
+            fijarLabelObj('Misiones y logros al día. Abrir pestaña Ranking');
+        }
+    }
+
+    function formatearRestanteMeta(seg) {
+        const s = Math.max(0, Math.floor(Number(seg) || 0));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return m > 0 ? `${m}m ${String(r).padStart(2, '0')}s` : `${r}s`;
+    }
+
+    function actualizarHudMeta() {
+        if (!elMetaChip) return;
+        if (!metaEquipo) {
+            elMetaChip.hidden = true;
+            return;
+        }
+        elMetaChip.hidden = false;
+        const pct = Math.max(0, Math.min(100, Math.round((metaEquipo.actual / Math.max(1, metaEquipo.meta)) * 100)));
+        const minAp = metaEquipo.minAporte || 1;
+        const calificado = metaEquipo.miAporte >= minAp;
+        const segRest = metaEquipo.expiraMs > 0
+            ? Math.max(0, Math.ceil((metaEquipo.expiraMs - performance.now()) / 1000))
+            : 0;
+        const urgente = segRest > 0 && segRest <= 25;
+        const sufEq = metaEquipo.contrib >= 2 ? ` · ×${metaEquipo.contrib}` : '';
+        const sufTiempo = urgente ? ` · ${segRest}s` : '';
+        elMetaChip.textContent = `Meta ${metaEquipo.actual}/${metaEquipo.meta}${sufEq}${sufTiempo}`;
+        if (elMetaChip.classList) {
+            elMetaChip.classList.toggle('es-equipo', metaEquipo.contrib >= 2);
+            elMetaChip.classList.toggle('calificado', calificado);
+            elMetaChip.classList.toggle('urgente', urgente);
+            elMetaChip.classList.toggle('ocultar-movil-jefe', Boolean(jefe));
+        }
+        if (elMetaChip.style && typeof elMetaChip.style.setProperty === 'function') {
+            elMetaChip.style.setProperty('--meta-pct', `${pct}%`);
+        }
+        if (typeof elMetaChip.setAttribute === 'function') {
+            const falta = Math.max(0, minAp - metaEquipo.miAporte);
+            const estadoAp = calificado
+                ? 'Ya calificas para el premio'
+                : `Aporta ${falta} más para cobrar el premio`;
+            const tiempoSr = segRest > 0 ? `. Quedan ${formatearRestanteMeta(segRest)}` : '';
+            elMetaChip.setAttribute('aria-label', `${metaEquipo.titulo}: ${metaEquipo.actual} de ${metaEquipo.meta}. ${metaEquipo.desc}. ${estadoAp}${tiempoSr}`);
         }
     }
 
@@ -1885,13 +2421,25 @@
         }
     }
 
-    function actualizarCooldownBoton(elCd, btn, valor, claveCache) {
+    function actualizarCooldownBoton(elCd, btn, valor, claveCache, nombreBase, tecla) {
         if (!elCd || !btn || hudCache[claveCache] === valor) return;
         const prev = hudCache[claveCache] || 0;
         hudCache[claveCache] = valor;
         const enCd = valor > 0;
         elCd.hidden = !enCd;
+        if (typeof elCd.setAttribute === 'function') elCd.setAttribute('aria-hidden', 'true');
         btn.classList.toggle('en-recarga', enCd);
+        if (typeof btn.setAttribute === 'function') {
+            if (enCd) {
+                const segs = (valor / 10).toFixed(1);
+                btn.setAttribute('aria-disabled', 'true');
+                btn.setAttribute('aria-label', `${nombreBase} en recarga, ${segs} segundos`);
+            } else {
+                if (typeof btn.removeAttribute === 'function') btn.removeAttribute('aria-disabled');
+                else btn.setAttribute('aria-disabled', 'false');
+                btn.setAttribute('aria-label', `${nombreBase} (${tecla})`);
+            }
+        }
         if (enCd) {
             elCd.textContent = `${(valor / 10).toFixed(1)}`;
         } else if (prev > 0 && debeEstarActivo()) {
@@ -1922,6 +2470,7 @@
             hudCache.vidaTxt = vidaTxt;
             elVidaTexto.textContent = vidaTxt;
         }
+        fijarProgresoBarra(elVidaBarra, yo.hp, yo.mhp, 'ariaHp');
         if (elHabilidades && elHabilidades.classList && hudCache.esKo !== esKo) {
             hudCache.esKo = esKo;
             elHabilidades.classList.toggle('en-ko', esKo);
@@ -1944,6 +2493,9 @@
                     zonaAnteriorIdx = yo.zonaIdx;
                     elZonaChip.textContent = textoSeguro(z.nombre, 24);
                     elZonaChip.style.borderColor = colorCssSeguro(z.color, '#2dd4c5');
+                    if (typeof elZonaChip.setAttribute === 'function') {
+                        elZonaChip.setAttribute('aria-label', `Zona actual: ${textoSeguro(z.nombre, 24)}. ${textoSeguro(z.efecto, 80)}`);
+                    }
                     const ahoraZona = performance.now();
                     if (huboCambio && ahoraZona - ultimoAvisoZonaMs > 4000) {
                         ultimoAvisoZonaMs = ahoraZona;
@@ -1951,6 +2503,8 @@
                     }
                     if (huboCambio && tabActivo === 'misiones' && !document.hidden && !expandido) {
                         pintarGuiaZonas();
+                    } else if (huboCambio) {
+                        marcarPanelesSucios(['misiones']);
                     }
                 }
             }
@@ -1964,7 +2518,12 @@
             if (hudCache.eqTxt !== eqTxt) {
                 hudCache.eqTxt = eqTxt;
                 elEquipoChip.hidden = !eqTxt;
-                if (eqTxt) elEquipoChip.textContent = eqTxt;
+                if (eqTxt) {
+                    elEquipoChip.textContent = eqTxt;
+                    if (typeof elEquipoChip.setAttribute === 'function') {
+                        elEquipoChip.setAttribute('aria-label', `${eqTxt}. Toca para ver con quién haces equipo`);
+                    }
+                }
             }
         }
 
@@ -1977,8 +2536,18 @@
             }
         }
 
-        actualizarCooldownBoton(elCdImpulso, btnHabImpulso, yo.cd1, 'cd1');
-        actualizarCooldownBoton(elCdNova, btnHabNova, yo.cd2, 'cd2');
+        actualizarCooldownBoton(elCdImpulso, btnHabImpulso, yo.cd1, 'cd1', 'Impulso', 'Espacio');
+        actualizarCooldownBoton(elCdNova, btnHabNova, yo.cd2, 'cd2', 'Onda Chispa', 'E');
+
+        if (metaEquipo && metaEquipo.expiraMs > 0) {
+            const segRest = Math.max(0, Math.ceil((metaEquipo.expiraMs - performance.now()) / 1000));
+            if (segRest !== ultSegMetaMostrado) {
+                const pasoUrgente = segRest <= 25 || ultSegMetaMostrado <= 25;
+                ultSegMetaMostrado = segRest;
+                if (pasoUrgente) actualizarHudMeta();
+                if (tabActivo === 'misiones' && !expandido) pintarMetaEquipo();
+            }
+        }
 
         if (jefe) {
             if (hudCache.jefeActivo !== true) {
@@ -1987,7 +2556,8 @@
                 if (elJefeBarraCaja) elJefeBarraCaja.hidden = false;
             }
             const furia = Boolean(jefe.flags & 2);
-            const jefeEstado = `${jefe.dorado ? 1 : 0}:${furia ? 1 : 0}`;
+            const eqJ = jefe.equipo >= 2 ? jefe.equipo : 0;
+            const jefeEstado = `${jefe.dorado ? 1 : 0}:${furia ? 1 : 0}:${eqJ}`;
             if (hudCache.jefeEstado !== jefeEstado) {
                 hudCache.jefeEstado = jefeEstado;
                 if (elJefeBarraCaja) {
@@ -1995,7 +2565,9 @@
                     elJefeBarraCaja.classList.toggle('en-furia', furia);
                 }
                 if (elJefeNombre) {
-                    elJefeNombre.textContent = `${jefe.dorado ? 'Coloso Dorado' : 'Coloso Umbral'}${furia ? ' · FURIA' : ''}`;
+                    const baseNom = jefe.dorado ? 'Coloso Dorado' : 'Coloso Umbral';
+                    const eqNom = eqJ >= 2 ? ` · ×${eqJ}` : '';
+                    elJefeNombre.textContent = `${baseNom}${eqNom}${furia ? ' · FURIA' : ''}`;
                 }
             }
             const jefeHpTxt = `${jefe.hp}/${jefe.mhp}`;
@@ -2006,6 +2578,7 @@
                     elJefeBarra.style.width = `${pct.toFixed(1)}%`;
                 }
                 if (elJefeHp) elJefeHp.textContent = jefeHpTxt;
+                fijarProgresoBarra(elJefeBarra, jefe.hp, jefe.mhp, 'ariaJefe');
             }
         } else {
             if (hudCache.jefeActivo !== false) {
@@ -2026,32 +2599,198 @@
     function construirEmotes() {
         if (!catalogo || !elEmotesBandeja) return;
         emotesMapa = new Map(catalogo.emotes.map((e) => [e.id, e.texto]));
-        elEmotesBandeja.replaceChildren(...catalogo.emotes.map((em) => {
-            const b = nodo('button', 'btn-emote-frase', em.texto);
+        const botones = catalogo.emotes.map((em) => {
+            const claseExtra = em.id === 'cuidado' ? ' es-alerta' : em.id === 'jefe' ? ' es-jefe' : '';
+            const b = nodo('button', `btn-emote-frase${claseExtra}`, em.texto);
             b.type = 'button';
-            b.addEventListener('click', () => {
+            b.addEventListener('click', (ev) => {
                 AudioFx.desbloquear();
                 enviar({ t: 'emote', id: em.id });
-                cerrarEmotes();
+                limpiarSaludoRapido();
+                cerrarEmotes(Boolean(ev && ev.detail === 0));
             });
             return b;
-        }));
+        });
+        botones.push(nodo('span', 'emotes-ayuda', 'Responde a un aliado cercano para ganar XP, chispas y vida'));
+        elEmotesBandeja.replaceChildren(...botones);
     }
 
     if (btnEmotesAbrir && elEmotesBandeja) {
-        btnEmotesAbrir.addEventListener('click', () => {
+        btnEmotesAbrir.addEventListener('click', (ev) => {
             AudioFx.desbloquear();
             const abrir = elEmotesBandeja.hidden;
             elEmotesBandeja.hidden = !abrir;
             btnEmotesAbrir.setAttribute('aria-expanded', String(abrir));
+            if (btnSaludoRapido) {
+                btnSaludoRapido.hidden = abrir || !(saludoRapido && saludoRapido.hasta > performance.now());
+            }
+            if (abrir && ev && ev.detail === 0) {
+                const primero = elEmotesBandeja.children && elEmotesBandeja.children[0];
+                if (primero && typeof primero.focus === 'function') primero.focus();
+            }
         });
+    }
+
+    if (btnSaludoRapido) {
+        btnSaludoRapido.addEventListener('click', () => {
+            if (!autenticado || !saludoRapido) return;
+            AudioFx.desbloquear();
+            enviar({ t: 'emote', id: saludoRapido.emoteId });
+            limpiarSaludoRapido();
+        });
+    }
+
+    // --- Lista en vivo de jugadores en la arena (sin chat libre) ---
+    function pedirSala(forzar = false) {
+        if (!autenticado) return;
+        const ahora = performance.now();
+        if (!forzar && ahora - ultimoPedidoSalaMs < 2600) return;
+        ultimoPedidoSalaMs = ahora;
+        enviar({ t: 'sala' });
+    }
+
+    function pintarSala() {
+        if (!elSalaLista) return;
+        if (btnRefrescarSala) btnRefrescarSala.hidden = !autenticado;
+        if (!autenticado) {
+            if (elSalaTitulo) elSalaTitulo.textContent = 'En la arena ahora';
+            if (elSalaResumen) elSalaResumen.hidden = true;
+            elSalaLista.replaceChildren(nodo('li', 'vacio-juego', 'Entra a Valle Chispa para ver quién está jugando y en qué zona se encuentra.'));
+            return;
+        }
+        if (!salaDatos || !Array.isArray(salaDatos.jugadores)) {
+            if (elSalaTitulo) elSalaTitulo.textContent = 'En la arena ahora';
+            if (elSalaResumen) elSalaResumen.hidden = true;
+            elSalaLista.replaceChildren(nodo('li', 'vacio-juego', 'Cargando jugadores en la arena…'));
+            return;
+        }
+        const total = Number(salaDatos.total) || salaDatos.jugadores.length;
+        if (elSalaTitulo) {
+            elSalaTitulo.textContent = total === 1 ? '1 jugador en la arena' : `${total} jugadores en la arena`;
+        }
+        if (aliadoSeguido) {
+            const encontrado = salaDatos.jugadores.find((x) => x.id === aliadoSeguido.id);
+            if (encontrado && !encontrado.pausado) {
+                aliadoSeguido.apodo = textoSeguro(encontrado.apodo, 16);
+                aliadoSeguido.zonaIdx = encontrado.zonaIdx || 0;
+            } else if (!encontrado && !remotos.has(aliadoSeguido.id)) {
+                aliadoSeguido = null;
+            }
+        }
+        if (elSalaResumen) {
+            if (total >= 2) {
+                const cercaN = salaDatos.jugadores.filter((x) => x.cerca).length;
+                if (cercaN > 0) {
+                    const bono = catalogo && Array.isArray(catalogo.bonoEquipo)
+                        ? catalogo.bonoEquipo[Math.min(3, cercaN)]
+                        : null;
+                    const xpP = bono && bono.xpMult ? Math.round((bono.xpMult - 1) * 100) : 10;
+                    const dmgP = bono && bono.danioMult ? Math.round((bono.danioMult - 1) * 100) : 5;
+                    elSalaResumen.textContent = `Haciendo equipo con ${cercaN} ${cercaN === 1 ? 'compañero' : 'compañeros'} (+${xpP}% XP y +${dmgP}% daño). Toca «Seguir» para ubicar a alguien en el mapa.`;
+                } else {
+                    const otros = total - 1;
+                    elSalaResumen.textContent = `${otros} ${otros === 1 ? 'compañero activo' : 'compañeros activos'} en el valle. Toca «Seguir» para guiar tu flecha y ganar hasta +25% XP juntos.`;
+                }
+                elSalaResumen.hidden = false;
+            } else {
+                elSalaResumen.hidden = true;
+            }
+        }
+        const nodos = salaDatos.jugadores.map((j) => {
+            const esYo = Boolean(perfil && j.id === perfil.id);
+            const esSeguido = Boolean(!esYo && aliadoSeguido && aliadoSeguido.id === j.id);
+            const li = nodo('li', `sala-jugador-item${esYo ? ' es-yo' : ''}${j.cerca ? ' es-cerca' : ''}${esSeguido ? ' es-seguido' : ''}`);
+            const muestra = crearMuestraColorId(j.color);
+
+            const zInfo = catalogo && Array.isArray(catalogo.zonas) ? (catalogo.zonas[j.zonaIdx] || catalogo.zonas[0]) : null;
+            const zNombre = zInfo ? zInfo.nombre : 'Plaza Central';
+            const estNom = j.estilo && NOMBRE_ESTILO[j.estilo] ? ` · ${NOMBRE_ESTILO[j.estilo]}` : '';
+
+            const info = nodo('div', 'sala-jugador-info');
+            info.append(
+                nodo('strong', '', `${textoSeguro(j.apodo, 16)} (Nv.${j.nivel})${estNom}`),
+                nodo('small', '', zNombre)
+            );
+
+            const etq = esYo ? 'Tú' : j.cerca ? 'En equipo' : j.pausado ? 'Descanso' : (DIR_ZONAS[j.zonaIdx] || 'Activo');
+            const etqSr = esYo || j.cerca || j.pausado ? etq : (DIR_ZONAS_SR[j.zonaIdx] || etq);
+            const badge = nodo('span', `sala-badge${esYo ? ' sala-badge-yo' : j.cerca ? ' sala-badge-cerca' : ''}`);
+            if (etq !== etqSr) {
+                const sVis = nodo('span', '', etq);
+                sVis.setAttribute('aria-hidden', 'true');
+                badge.append(sVis, nodo('span', 'sr-only', etqSr));
+            } else {
+                badge.textContent = etq;
+            }
+            li.append(muestra, info, badge);
+            if (!esYo && !j.pausado) {
+                const apodoLimpio = textoSeguro(j.apodo, 16);
+                const btnSeg = nodo('button', `btn-seguir-aliado${esSeguido ? ' activo' : ''}`, esSeguido ? 'Siguiendo' : 'Seguir');
+                btnSeg.type = 'button';
+                btnSeg.setAttribute('aria-pressed', String(esSeguido));
+                btnSeg.setAttribute('aria-label', esSeguido ? `Dejar de seguir a ${apodoLimpio} en el mapa` : `Seguir a ${apodoLimpio} en el mapa`);
+                btnSeg.addEventListener('click', () => {
+                    if (aliadoSeguido && aliadoSeguido.id === j.id) {
+                        aliadoSeguido = null;
+                        anunciarJuegoSr(`Dejaste de seguir a ${apodoLimpio}.`);
+                        mostrarAvisoFlotante(`Dejaste de seguir a ${apodoLimpio}`, true);
+                    } else {
+                        aliadoSeguido = { id: j.id, apodo: apodoLimpio, zonaIdx: j.zonaIdx || 0 };
+                        anunciarJuegoSr(`Siguiendo a ${apodoLimpio} en ${zNombre}.`);
+                        mostrarAvisoFlotante(`Siguiendo a ${apodoLimpio} (${zNombre})`, true);
+                    }
+                    pintarSala();
+                });
+                li.append(btnSeg);
+            }
+            return li;
+        });
+        if (total <= 1) {
+            nodos.push(nodo('li', 'sala-nota-solitario', 'Cuando entren más jugadores los verás aquí y las flechas del mapa te guiarán hacia ellos.'));
+        }
+        elSalaLista.replaceChildren(...nodos);
+    }
+
+    function cerrarSala(devolverFoco = false) {
+        if (!salaAbierta) return;
+        salaAbierta = false;
+        if (elSalaPanel) elSalaPanel.hidden = true;
+        if (elOnlineChip) {
+            if (typeof elOnlineChip.setAttribute === 'function') {
+                elOnlineChip.setAttribute('aria-expanded', 'false');
+            }
+            if (devolverFoco && typeof elOnlineChip.focus === 'function') {
+                elOnlineChip.focus();
+            }
+        }
+    }
+
+    if (elOnlineChip && elSalaPanel) {
+        elOnlineChip.addEventListener('click', () => {
+            if (salaAbierta) {
+                cerrarSala(false);
+                return;
+            }
+            salaAbierta = true;
+            elSalaPanel.hidden = false;
+            if (typeof elOnlineChip.setAttribute === 'function') {
+                elOnlineChip.setAttribute('aria-expanded', 'true');
+            }
+            pintarSala();
+            pedirSala(true);
+        });
+    }
+
+    if (btnRefrescarSala) {
+        btnRefrescarSala.addEventListener('click', () => pedirSala(true));
     }
 
     // --- Formularios de entrada y cuenta ---
     function iniciarEntrada(payload, detalleConexion) {
         AudioFx.desbloquear();
-        if (errorEntrada) errorEntrada.hidden = true;
+        fijarErrorEntrada('');
         modoEntradaPendiente = payload;
+        fijarCargandoEntrada(Boolean(payload && payload.t === 'hola'));
         esperaReconexionMs = 1500;
         pausaManualPorCodigo = false;
         if (conectado && enviar(modoEntradaPendiente)) {
@@ -2063,9 +2802,13 @@
         }
     }
 
+    limpiarInvalidoAlEscribir(inputApodoIni);
+    limpiarInvalidoAlEscribir(inputCodigoIni);
+
     if (formEntrar) {
         formEntrar.addEventListener('submit', (e) => {
             e.preventDefault();
+            recuperacionDesdePanel = false;
             const apodo = (inputApodoIni ? inputApodoIni.value : '').trim();
             iniciarEntrada({ t: 'hola', apodo }, 'Entrando a la arena.');
         });
@@ -2074,12 +2817,11 @@
     if (formRecupIni) {
         formRecupIni.addEventListener('submit', (e) => {
             e.preventDefault();
+            recuperacionDesdePanel = false;
             const codigo = (inputCodigoIni ? inputCodigoIni.value : '').trim();
             if (!codigo) {
-                if (errorEntrada) {
-                    errorEntrada.textContent = 'Escribe tu código de recuperación.';
-                    errorEntrada.hidden = false;
-                }
+                fijarErrorEntrada('Escribe tu código de recuperación.', inputCodigoIni);
+                if (inputCodigoIni && typeof inputCodigoIni.focus === 'function') inputCodigoIni.focus();
                 return;
             }
             iniciarEntrada({ t: 'recuperar', codigo }, 'Recuperando tu progreso.');
@@ -2088,10 +2830,13 @@
 
     // --- Panel inferior de progreso (pestanas) ---
     const tabs = [...document.querySelectorAll('.juego-tab')];
-    function abrirTabProgreso(tabId, desplazar = true) {
+    function abrirTabProgreso(tabId, desplazar = true, enfocar = false) {
         if (!tabId) return;
         const boton = tabs.find((t) => t.dataset.tab === tabId);
-        if (boton) boton.click();
+        if (boton) {
+            boton.click();
+            if (enfocar && typeof boton.focus === 'function') boton.focus();
+        }
         const salioDeNativa = Boolean(expandido && obtenerFullscreenElement());
         if (expandido) fijarPantallaCompleta(false);
         if (desplazar) {
@@ -2107,13 +2852,13 @@
     }
 
     if (btnHudChispas) {
-        btnHudChispas.addEventListener('click', () => {
-            if (autenticado) abrirTabProgreso('mejoras', true);
+        btnHudChispas.addEventListener('click', (ev) => {
+            if (autenticado) abrirTabProgreso('mejoras', true, Boolean(ev && ev.detail === 0));
         });
     }
     if (elObjetivoTexto) {
-        elObjetivoTexto.addEventListener('click', () => {
-            if (autenticado && objetivoTabAccion) abrirTabProgreso(objetivoTabAccion, true);
+        elObjetivoTexto.addEventListener('click', (ev) => {
+            if (autenticado && objetivoTabAccion) abrirTabProgreso(objetivoTabAccion, true, Boolean(ev && ev.detail === 0));
         });
     }
     if (elZonaChip) {
@@ -2123,12 +2868,49 @@
             if (z) mostrarAvisoFlotante(`${z.nombre}: ${z.efecto}`);
         });
     }
+    if (elMetaChip) {
+        elMetaChip.addEventListener('click', () => {
+            if (!autenticado || !metaEquipo) return;
+            const minAp = metaEquipo.minAporte || 1;
+            const falta = Math.max(0, minAp - metaEquipo.miAporte);
+            const extraEq = metaEquipo.contrib >= 2 ? ` · ×${metaEquipo.contrib} aportando` : '';
+            const extraAp = falta === 0 ? ' · ¡Ya calificas!' : ` · Te falta${falta === 1 ? '' : 'n'} ${falta} para cobrar`;
+            mostrarAvisoFlotante(`${metaEquipo.titulo} (${metaEquipo.actual}/${metaEquipo.meta}): ${metaEquipo.desc}${extraEq}${extraAp}`);
+        });
+    }
+    if (elEquipoChip) {
+        elEquipoChip.addEventListener('click', () => {
+            if (!autenticado || yo.aliadosCerca <= 0) return;
+            const nombres = [];
+            for (const [id, p] of remotos.entries()) {
+                if (p.flags & 5) continue;
+                const dx = p.x - yo.x;
+                const dy = p.y - yo.y;
+                if (dx * dx + dy * dy <= 195 * 195) {
+                    const m = metas.get(id);
+                    if (m && m.apodo) nombres.push(m.apodo);
+                    if (nombres.length >= 3) break;
+                }
+            }
+            const bono = catalogo && Array.isArray(catalogo.bonoEquipo)
+                ? catalogo.bonoEquipo[Math.min(3, yo.aliadosCerca)]
+                : null;
+            const xpPct = bono && bono.xpMult ? Math.round((bono.xpMult - 1) * 100) : 10;
+            const dmgPct = bono && bono.danioMult ? Math.round((bono.danioMult - 1) * 100) : 5;
+            const conQuien = nombres.length ? ` con ${nombres.join(', ')}` : '';
+            mostrarAvisoFlotante(`En equipo${conQuien}: +${xpPct}% XP y +${dmgPct}% daño`);
+        });
+    }
 
-    tabs.forEach((tab) => {
+    tabs.forEach((tab, idx) => {
         tab.addEventListener('click', () => {
             const objetivo = tab.dataset.tab || 'mejoras';
             tabActivo = objetivo;
-            tabs.forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
+            tabs.forEach((t) => {
+                const activa = t === tab;
+                t.setAttribute('aria-selected', String(activa));
+                t.setAttribute('tabindex', activa ? '0' : '-1');
+            });
             document.querySelectorAll('.juego-tab-cuerpo').forEach((panel) => {
                 panel.hidden = panel.id !== `tab-${objetivo}`;
             });
@@ -2139,46 +2921,91 @@
             if (objetivo === 'aspectos' && perfil) {
                 dibujarPreviewActual();
             }
+            sincronizarPreviewAspecto();
+        });
+        tab.addEventListener('keydown', (ev) => {
+            if (!tabs.length) return;
+            let dest = -1;
+            if (ev.key === 'ArrowRight') dest = (idx + 1) % tabs.length;
+            else if (ev.key === 'ArrowLeft') dest = (idx - 1 + tabs.length) % tabs.length;
+            else if (ev.key === 'Home') dest = 0;
+            else if (ev.key === 'End') dest = tabs.length - 1;
+            if (dest < 0) return;
+            if (typeof ev.preventDefault === 'function') ev.preventDefault();
+            if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
+            const siguiente = tabs[dest];
+            if (siguiente) {
+                if (typeof siguiente.click === 'function') siguiente.click();
+                if (typeof siguiente.focus === 'function') siguiente.focus();
+            }
         });
     });
 
-    document.querySelectorAll('#aspectosSubtabs .subtab-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            catAspectoActual = btn.dataset.cat || 'color';
-            previewAspectoTemp = null;
-            document.querySelectorAll('#aspectosSubtabs .subtab-btn').forEach((b) => {
-                b.setAttribute('aria-pressed', String(b === btn));
+    function vincularSubtabs(selector, alElegir) {
+        document.querySelectorAll(selector).forEach((btn) => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll(selector).forEach((b) => {
+                    b.setAttribute('aria-pressed', String(b === btn));
+                });
+                alElegir(btn);
             });
-            pintarAspectos();
         });
+    }
+
+    vincularSubtabs('#aspectosSubtabs .subtab-btn', (btn) => {
+        catAspectoActual = btn.dataset.cat || 'color';
+        previewAspectoTemp = null;
+        pintarAspectos();
     });
 
-    document.querySelectorAll('.ranking-juego-modos .subtab-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            modoRankingActual = btn.dataset.rank || 'semanal';
-            document.querySelectorAll('.ranking-juego-modos .subtab-btn').forEach((b) => {
-                b.setAttribute('aria-pressed', String(b === btn));
-            });
-            pintarRanking();
-        });
+    vincularSubtabs('.ranking-juego-modos .subtab-btn', (btn) => {
+        modoRankingActual = btn.dataset.rank || 'semanal';
+        pintarRanking();
     });
+
+    if (elPanelProgreso) {
+        elPanelProgreso.addEventListener('click', () => { ultimoInteractPanelMs = performance.now(); });
+        elPanelProgreso.addEventListener('submit', () => { ultimoInteractPanelMs = performance.now(); });
+    }
 
     const btnRefrescarRanking = document.getElementById('btnRefrescarRanking');
     if (btnRefrescarRanking) {
         btnRefrescarRanking.addEventListener('click', () => {
-            if (autenticado) enviar({ t: 'ranking' });
+            ultimoInteractPanelMs = performance.now();
+            if (!autenticado) {
+                mostrarAvisoFlotante('Entra primero a la arena para ver el ranking.', true);
+                return;
+            }
+            if (!enviar({ t: 'ranking' })) {
+                mostrarAvisoFlotante(MSG_SIN_CONEXION, true);
+            }
         });
     }
 
     const formCambiarApodo = document.getElementById('formCambiarApodo');
     const inputNuevoApodo = document.getElementById('inputNuevoApodo');
     if (formCambiarApodo && inputNuevoApodo) {
+        limpiarInvalidoAlEscribir(inputNuevoApodo, () => { apodoPendiente = ''; });
         formCambiarApodo.addEventListener('submit', (e) => {
             e.preventDefault();
+            ultimoInteractPanelMs = performance.now();
+            if (!autenticado) {
+                mostrarAvisoFlotante('Entra primero a la arena para cambiar tu apodo.', true);
+                return;
+            }
             const apodo = inputNuevoApodo.value.trim();
-            if (!apodo || !autenticado) return;
-            enviar({ t: 'apodo', apodo });
-            inputNuevoApodo.value = '';
+            if (!apodo) {
+                if (typeof inputNuevoApodo.setAttribute === 'function') inputNuevoApodo.setAttribute('aria-invalid', 'true');
+                if (typeof inputNuevoApodo.focus === 'function') inputNuevoApodo.focus();
+                mostrarAvisoFlotante('Escribe un apodo nuevo de 3 a 16 caracteres.', true);
+                return;
+            }
+            if (typeof inputNuevoApodo.removeAttribute === 'function') inputNuevoApodo.removeAttribute('aria-invalid');
+            if (enviar({ t: 'apodo', apodo })) {
+                apodoPendiente = apodo;
+            } else {
+                mostrarAvisoFlotante(MSG_SIN_CONEXION, true);
+            }
         });
     }
 
@@ -2212,30 +3039,49 @@
         btnCopiarCodigo.addEventListener('click', async () => {
             if (!ultimoCodigoMostrado) return;
             const copiado = await copiarCodigoSeguro(ultimoCodigoMostrado);
-            mostrarAvisoFlotante(copiado ? 'Código copiado.' : 'Selecciona y copia el código manualmente.');
+            mostrarAvisoFlotante(copiado ? 'Código copiado.' : 'Selecciona y copia el código manualmente.', true);
         });
     }
 
     if (btnGenerarCodigo) {
         btnGenerarCodigo.addEventListener('click', () => {
-            if (!autenticado) return;
-            enviar({ t: 'rotar_codigo' });
+            ultimoInteractPanelMs = performance.now();
+            if (!autenticado) {
+                mostrarAvisoFlotante('Entra primero a la arena para generar tu código.', true);
+                return;
+            }
+            if (!enviar({ t: 'rotar_codigo' })) {
+                mostrarAvisoFlotante(MSG_SIN_CONEXION, true);
+            }
         });
     }
 
-    const formRecuperarPanel = document.getElementById('formRecuperarPanel');
-    const inputCodigoPanel = document.getElementById('inputCodigoPanel');
     if (formRecuperarPanel && inputCodigoPanel) {
+        limpiarInvalidoAlEscribir(inputCodigoPanel);
         formRecuperarPanel.addEventListener('submit', (e) => {
             e.preventDefault();
+            ultimoInteractPanelMs = performance.now();
             const codigo = inputCodigoPanel.value.trim();
-            if (!codigo || !autenticado) return;
-            enviar({ t: 'recuperar', codigo });
-            inputCodigoPanel.value = '';
+            if (!codigo) {
+                if (typeof inputCodigoPanel.setAttribute === 'function') inputCodigoPanel.setAttribute('aria-invalid', 'true');
+                if (typeof inputCodigoPanel.focus === 'function') inputCodigoPanel.focus();
+                mostrarAvisoFlotante('Escribe tu código de recuperación.', true);
+                return;
+            }
+            if (typeof inputCodigoPanel.removeAttribute === 'function') inputCodigoPanel.removeAttribute('aria-invalid');
+            recuperacionDesdePanel = true;
+            if (!autenticado) {
+                iniciarEntrada({ t: 'recuperar', codigo }, 'Recuperando tu progreso.');
+                return;
+            }
+            if (!enviar({ t: 'recuperar', codigo })) {
+                recuperacionDesdePanel = false;
+                mostrarAvisoFlotante(MSG_SIN_CONEXION, true);
+            }
         });
     }
 
-    function fijarBadgeBoton(boton, texto, claseExtra = '') {
+    function fijarBadgeBoton(boton, texto, claseExtra = '', textoSr = '') {
         if (!boton) return;
         let badge = boton.querySelector('.tab-badge');
         if (!texto) {
@@ -2247,7 +3093,16 @@
             boton.append(badge);
         }
         badge.className = claseExtra ? `tab-badge ${claseExtra}` : 'tab-badge';
-        badge.textContent = textoSeguro(texto, 16);
+        const vis = textoSeguro(texto, 16);
+        if (textoSr) {
+            const sVis = nodo('span', '', vis);
+            sVis.setAttribute('aria-hidden', 'true');
+            const sSr = nodo('span', 'sr-only', textoSeguro(textoSr, 60));
+            badge.textContent = '';
+            badge.replaceChildren(sVis, sSr);
+        } else {
+            badge.textContent = vis;
+        }
     }
 
     function actualizarBadgesTabs() {
@@ -2266,9 +3121,14 @@
             }
         }
         if (faltaEstilo) {
-            fijarBadgeBoton(tabMejoras, '¡Estilo!', 'es-estilo');
+            fijarBadgeBoton(tabMejoras, '¡Estilo!', 'es-estilo', ', elige tu estilo');
         } else if (comprablesMejora > 0) {
-            fijarBadgeBoton(tabMejoras, String(comprablesMejora));
+            fijarBadgeBoton(
+                tabMejoras,
+                String(comprablesMejora),
+                '',
+                comprablesMejora === 1 ? ', 1 mejora disponible' : `, ${comprablesMejora} mejoras disponibles`
+            );
         } else {
             fijarBadgeBoton(tabMejoras, '');
         }
@@ -2283,12 +3143,17 @@
         const tieneCosmeticoLibre = (sombDesb.length > 1 && perfil.equipado.sombrero === 'ninguno')
             || (auraDesb.length > 1 && perfil.equipado.aura === 'ninguna');
 
-        fijarBadgeBoton(subMascota, tieneMascotaLibre ? '!' : '', 'es-turquesa');
-        fijarBadgeBoton(tabAspectos, (tieneMascotaLibre || tieneCosmeticoLibre) ? 'Nuevo' : '', 'es-turquesa');
+        fijarBadgeBoton(subMascota, tieneMascotaLibre ? '!' : '', 'es-turquesa', ', mascota disponible');
+        fijarBadgeBoton(tabAspectos, (tieneMascotaLibre || tieneCosmeticoLibre) ? 'Nuevo' : '', 'es-turquesa', ', novedades disponibles');
 
         if (perfil.cofreDiario) {
             const c = perfil.cofreDiario;
-            fijarBadgeBoton(tabMisiones, c.reclamado ? '✓' : `${c.completadas}/${c.total}`, c.reclamado ? 'es-ok' : '');
+            fijarBadgeBoton(
+                tabMisiones,
+                c.reclamado ? '✓' : `${c.completadas}/${c.total}`,
+                c.reclamado ? 'es-ok' : '',
+                c.reclamado ? ', completadas hoy' : `, ${c.completadas} de ${c.total} completadas`
+            );
         }
     }
 
@@ -2339,9 +3204,9 @@
             ? `Se desbloquea al nivel ${nivelReq} (te falta${nivelReq - perfil.nivel === 1 ? '' : 'n'} ${nivelReq - perfil.nivel})`
             : estiloActual
                 ? `Puedes cambiar de estilo cuando quieras (${costoCambio} chispas)`
-                : '¡Primera elección GRATIS! Define cómo juegas';
+                : '¡Primera elección gratis! Elige cómo jugar';
         cab.append(
-            nodo('strong', '', 'Estilo de juego (Nivel 5)'),
+            nodo('strong', '', `Estilo de juego (Nivel ${nivelReq})`),
             nodo('span', '', subtitulo)
         );
 
@@ -2351,6 +3216,7 @@
             const esActivo = estiloActual === est.id;
             const btn = nodo('button', `estilo-card${esActivo ? ' activo' : ''}`);
             btn.type = 'button';
+            btn.setAttribute('aria-pressed', String(esActivo));
             btn.disabled = !desbloqueado || (!esActivo && Boolean(estiloActual) && perfil.chispas < costoCambio);
             if (btn.style && typeof btn.style.setProperty === 'function') {
                 btn.style.setProperty('--estilo-col', colorCssSeguro(est.color, '#2dd4c5'));
@@ -2358,6 +3224,7 @@
 
             const top = nodo('div', 'estilo-card-top');
             const icEst = nodo('span', 'estilo-icono-caja');
+            icEst.setAttribute('aria-hidden', 'true');
             icEst.append(iconoSvg(iconosEstilo[est.id] || 'ic-chispa', 'ic ic-mini'));
             const tituloEst = nodo('span', 'estilo-titulo');
             tituloEst.append(icEst, nodo('strong', '', est.nombre));
@@ -2370,6 +3237,8 @@
             if (esActivo) accionTxt = 'Activo';
             else if (desbloqueado) accionTxt = estiloActual ? `Cambiar · ${costoCambio} ✨` : 'Elegir gratis';
 
+            const accionSr = accionTxt.replace(/\s*✨/g, ' chispas');
+            btn.setAttribute('aria-label', `${est.nombre}, rol ${est.rol || 'general'}. ${String(est.desc || '').replace(/\s*✨/g, ' chispas')}. ${accionSr}`);
             btn.append(top, nodo('small', '', est.desc), nodo('span', 'estilo-accion', accionTxt));
             btn.addEventListener('click', () => {
                 if (!desbloqueado || esActivo) return;
@@ -2386,7 +3255,7 @@
         if (nv <= 0) return m.desc;
         if (m.id === 'fuerza') return `Actual: +${Math.round(nv * m.porNivel * 100)}% daño · ${m.desc}`;
         if (m.id === 'vitalidad') return `Actual: +${nv * m.porNivel} vida · ${m.desc}`;
-        if (m.id === 'agilidad') return `Actual: +${Math.round(nv * m.porNivel * 100)}% vel. · ${m.desc}`;
+        if (m.id === 'agilidad') return `Actual: +${Math.round(nv * m.porNivel * 100)}% velocidad · ${m.desc}`;
         if (m.id === 'iman') return `Actual: +${nv * m.porNivel} alcance · ${m.desc}`;
         if (m.id === 'recarga') return `Actual: -${Math.round(nv * m.porNivel * 100)}% espera · ${m.desc}`;
         return m.desc;
@@ -2431,6 +3300,7 @@
             card.setAttribute('data-mejora', textoSeguro(m.id, 20));
             const izq = nodo('div', 'mejora-izq');
             const icCaja = nodo('span', `mejora-icono mejora-icono-${textoSeguro(m.id, 20)}`);
+            icCaja.setAttribute('aria-hidden', 'true');
             icCaja.append(iconoSvg(iconosMejora[m.id] || 'ic-chispa', 'ic ic-peq'));
 
             const info = nodo('div', 'mejora-info');
@@ -2439,6 +3309,7 @@
                 nodo('small', '', alMax ? textoBonoMejora(m, nv).split(' · ')[0] : textoBonoMejora(m, nv))
             );
             const pips = nodo('div', 'mejora-pips');
+            pips.setAttribute('aria-hidden', 'true');
             for (let i = 0; i < m.maxNivel; i++) {
                 pips.append(nodo('span', i < nv ? 'mejora-pip lleno' : 'mejora-pip'));
             }
@@ -2448,6 +3319,7 @@
             const btn = nodo('button', alMax ? 'btn btn-secundario btn-compacto' : 'btn btn-primario btn-compacto', alMax ? 'Máximo' : `${costo} ✨`);
             btn.type = 'button';
             btn.disabled = alMax || perfil.chispas < costo;
+            btn.setAttribute('aria-label', alMax ? `${m.nombre} al nivel máximo` : `Mejorar ${m.nombre} a nivel ${nv + 1} por ${costo} chispas`);
             btn.addEventListener('click', () => {
                 AudioFx.tocar('compra');
                 enviar({ t: 'mejora', id: m.id });
@@ -2474,6 +3346,7 @@
                 totalCat += reales.length;
                 totalDesb += reales.filter((x) => propios.includes(x.id)).length;
             }
+            elResumenAspectos.hidden = false;
             elResumenAspectos.textContent = `Colección: ${totalDesb}/${totalCat} desbloqueados · Toca cualquiera para probarlo`;
         }
 
@@ -2511,15 +3384,18 @@
 
             const btn = nodo('button', clases);
             btn.type = 'button';
+            btn.setAttribute('aria-pressed', String(puesto));
+            const estadoSr = estado.replace(/\s*✨/g, ' chispas');
+            const partesLabel = [a.nombre];
+            if (a.efectoTexto) partesLabel.push(String(a.efectoTexto).replace(/\s*✨/g, ' chispas'));
+            partesLabel.push(bloqueado ? `${estadoSr}. Toca para ver vista previa` : estadoSr);
+            btn.setAttribute('aria-label', partesLabel.join('. '));
             const top = nodo('div', 'aspecto-top');
             if (a.hex) {
-                const muestra = nodo('span', 'muestra-color');
-                const hex1 = colorCssSeguro(a.hex);
-                const hex2 = a.hex2 ? colorCssSeguro(a.hex2, hex1) : hex1;
-                muestra.style.background = `linear-gradient(135deg, ${hex1} 15%, ${hex2} 95%)`;
-                top.append(muestra);
+                top.append(crearMuestraColor(a.hex, a.hex2 || null));
             } else if (typeof Arte.dibujarMiniAspecto === 'function') {
                 const miniCaja = nodo('span', 'aspecto-mini');
+                miniCaja.setAttribute('aria-hidden', 'true');
                 const claveMini = `${catAspectoActual}:${a.id}`;
                 let miniCanvas = miniAspectoCache.get(claveMini);
                 if (!miniCanvas) {
@@ -2548,6 +3424,7 @@
                 }
                 if (bloqueado) {
                     previewAspectoTemp = { cat: catAspectoActual, id: a.id, nombre: a.nombre };
+                    anunciarJuegoSr(`Vista previa de ${a.nombre}. ${estadoSr}.`);
                     pintarAspectos();
                     return;
                 }
@@ -2589,13 +3466,62 @@
             }
             const top = nodo('div', 'zona-guia-top');
             const dir = DIR_ZONAS[z.idx] || '';
-            const marca = esActual ? 'Aquí' : visitada ? `${dir} ✓` : dir;
-            top.append(nodo('strong', '', z.nombre), nodo('span', 'zona-guia-dir', marca));
+            const dirSpan = nodo('span', 'zona-guia-dir');
+            if (esActual) {
+                dirSpan.textContent = 'Aquí';
+            } else {
+                const marca = visitada ? `${dir} ✓` : dir;
+                const dirSrBase = DIR_ZONAS_SR[z.idx] || dir;
+                const dirSr = visitada ? `${dirSrBase}, visitada` : dirSrBase;
+                if (marca !== dirSr) {
+                    const sVis = nodo('span', '', marca);
+                    sVis.setAttribute('aria-hidden', 'true');
+                    dirSpan.append(sVis, nodo('span', 'sr-only', dirSr));
+                } else {
+                    dirSpan.textContent = marca;
+                }
+            }
+            top.append(nodo('strong', '', z.nombre), dirSpan);
             card.append(top, nodo('small', '', z.efecto));
             rejilla.append(card);
         }
         cont.hidden = false;
         cont.replaceChildren(cab, rejilla);
+    }
+
+    function pintarMetaEquipo() {
+        const caja = document.getElementById('metaEquipoCaja');
+        if (!caja) return;
+        if (!metaEquipo) {
+            caja.hidden = true;
+            return;
+        }
+        caja.hidden = false;
+        const pct = Math.max(0, Math.min(100, Math.round((metaEquipo.actual / Math.max(1, metaEquipo.meta)) * 100)));
+        const minAp = metaEquipo.minAporte || 1;
+        const calificado = metaEquipo.miAporte >= minAp;
+        const falta = Math.max(0, minAp - metaEquipo.miAporte);
+        const segRest = metaEquipo.expiraMs > 0
+            ? Math.max(0, Math.ceil((metaEquipo.expiraMs - performance.now()) / 1000))
+            : 0;
+        if (caja.classList) caja.classList.toggle('calificado', calificado);
+        const bonoEq = metaEquipo.contrib >= 4 ? '+50%' : metaEquipo.contrib === 3 ? '+40%' : metaEquipo.contrib === 2 ? '+25%' : '';
+        const tiempoTxt = segRest > 0 ? ` · ${formatearRestanteMeta(segRest)}` : '';
+        const titulo = nodo('strong', 'caja-titulo-ic');
+        titulo.append(iconoSvg('ic-grupo', 'ic ic-peq'), document.createTextNode(`Meta en equipo: ${textoSeguro(metaEquipo.titulo, 56)}`));
+        const fila = nodo('div', 'mision-fila');
+        fila.append(
+            titulo,
+            nodo('span', '', `${metaEquipo.actual}/${metaEquipo.meta}${metaEquipo.contrib >= 2 ? ` · ×${metaEquipo.contrib} (${bonoEq})` : ''}${tiempoTxt}`)
+        );
+        const barra = crearBarraProgreso(pct);
+        const premioTxt = `+${metaEquipo.xpPremio || 40} XP y +${metaEquipo.chPremio || 18} chispas`;
+        const notaAporte = calificado
+            ? `${metaEquipo.desc} · ¡Calificado! Tu aporte: ${metaEquipo.miAporte} (${premioTxt})`
+            : metaEquipo.miAporte > 0
+                ? `${metaEquipo.desc} · Tu aporte: ${metaEquipo.miAporte}/${minAp} (te falta${falta === 1 ? '' : 'n'} ${falta} para cobrar ${premioTxt})`
+                : `${metaEquipo.desc} · Aporta ${minAp > 1 ? `al menos ${minAp}` : '1'} para cobrar ${premioTxt}`;
+        caja.replaceChildren(fila, barra, nodo('small', '', notaAporte));
     }
 
     function pintarMisiones() {
@@ -2605,19 +3531,23 @@
         const cont = document.getElementById('listaMisiones');
         if (!cont || !perfil) return;
 
+        pintarMetaEquipo();
         actualizarEventoSemanal();
 
         const rachaActual = perfil.racha.actual || 1;
         const sig = perfil.siguienteRacha;
         const reinicioTxt = textoReinicioDiarioBo();
         if (res) {
+            res.hidden = false;
+            const sigLimpio = sig ? String(sig.etiqueta || '').replace(/\s*✨/g, ' chispas') : '';
             res.replaceChildren(
                 nodo('strong', '', `Racha actual: ${rachaActual} día${rachaActual === 1 ? '' : 's'} (mejor: ${perfil.racha.mejor})`),
-                nodo('span', '', sig ? `Mañana (${reinicioTxt}): ${sig.etiqueta}` : `Nuevas misiones ${reinicioTxt}`)
+                nodo('span', '', sig ? `Mañana (${reinicioTxt}): ${sigLimpio}` : `Nuevas misiones ${reinicioTxt}`)
             );
         }
 
         if (cal && catalogo && Array.isArray(catalogo.rachaRecompensas)) {
+            cal.hidden = catalogo.rachaRecompensas.length === 0;
             const diaTope = Math.min(7, rachaActual);
             const mananaDia = rachaActual < 7 ? rachaActual + 1 : 7;
             cal.replaceChildren(...catalogo.rachaRecompensas.map((r) => {
@@ -2637,15 +3567,23 @@
                 const etiquetaDia = yaTieneAsp && r.xp > 0
                     ? `+${r.chispas} ✨ · +${r.xp} XP`
                     : r.etiqueta;
-                celda.append(
-                    nodo('strong', '', r.dia === diaTope ? `Día ${r.dia} ✓` : `Día ${r.dia}`),
-                    nodo('span', '', etiquetaDia)
-                );
+                const diaTitulo = nodo('strong');
+                if (r.dia === diaTope) {
+                    const sDiaVis = nodo('span', '', `Día ${r.dia} ✓`);
+                    sDiaVis.setAttribute('aria-hidden', 'true');
+                    diaTitulo.append(sDiaVis, nodo('span', 'sr-only', `Día ${r.dia}, completado hoy`));
+                } else {
+                    diaTitulo.textContent = `Día ${r.dia}`;
+                }
+                const premioSpan = nodo('span');
+                contenidoChispas(premioSpan, etiquetaDia, String(etiquetaDia || '').replace(/\s*✨/g, ' chispas'));
+                celda.append(diaTitulo, premioSpan);
                 return celda;
             }));
         }
 
         if (cofreEl && perfil.cofreDiario) {
+            cofreEl.hidden = false;
             const c = perfil.cofreDiario;
             cofreEl.className = `cofre-diario-caja${c.reclamado ? ' abierto' : ''}`;
             const tituloCofre = nodo('strong', 'caja-titulo-ic');
@@ -2655,8 +3593,10 @@
             );
             cofreEl.replaceChildren(
                 tituloCofre,
-                nodo('span', '', c.reclamado ? '¡Bien hecho! Vuelve mañana por otro cofre' : `Premio: +${c.chispas} ✨ y +${c.xp} XP`)
+                nodo('span', '', c.reclamado ? '¡Bien hecho! Vuelve mañana por otro cofre' : `Premio: +${c.chispas} chispas y +${c.xp} XP`)
             );
+        } else if (cofreEl) {
+            cofreEl.hidden = true;
         }
 
         cont.replaceChildren(...(perfil.misiones || []).map((m) => {
@@ -2667,11 +3607,7 @@
                 nodo('strong', '', m.titulo),
                 nodo('span', '', m.completada ? 'Completada' : `${m.actual}/${m.meta} · +${m.chispas} chispas`)
             );
-            const barra = nodo('div', 'mision-barra');
-            const relleno = nodo('span');
-            relleno.style.width = `${pct}%`;
-            barra.append(relleno);
-            card.append(fila, barra);
+            card.append(fila, crearBarraProgreso(pct));
             return card;
         }));
         pintarGuiaZonas();
@@ -2690,6 +3626,7 @@
         const cont = document.getElementById('listaLogros');
         if (!cont || !catalogo || !perfil) return;
         if (elResumenLogros) {
+            elResumenLogros.hidden = false;
             elResumenLogros.textContent = `Logros completados: ${perfil.logros.length}/${catalogo.logros.length}`;
         }
         cont.replaceChildren(...catalogo.logros.map((l) => {
@@ -2701,20 +3638,19 @@
                 iconoSvg(tiene ? 'ic-trofeo' : 'ic-medalla', 'ic ic-mini'),
                 document.createTextNode(textoSeguro(l.titulo, 64))
             );
-            fila.append(
-                tituloLogro,
-                nodo('span', tiene ? 'logro-estado-ok' : '', tiene ? 'Desbloqueado' : `+${l.chispas} ✨`)
-            );
+            const estadoLogro = nodo('span', tiene ? 'logro-estado-ok' : '');
+            if (tiene) {
+                estadoLogro.textContent = 'Desbloqueado';
+            } else {
+                contenidoChispas(estadoLogro, `+${l.chispas} ✨`, `Premio: ${l.chispas} chispas`);
+            }
+            fila.append(tituloLogro, estadoLogro);
             card.append(fila, nodo('small', '', l.desc));
             if (!tiene && l.campo && l.meta > 1) {
                 const actual = Math.min(l.meta, valorProgresoLogro(l));
                 const pct = Math.min(100, Math.round((actual / Math.max(1, l.meta)) * 100));
                 const progFila = nodo('div', 'logro-progreso-fila');
-                const barra = nodo('div', 'mision-barra');
-                const relleno = nodo('span');
-                relleno.style.width = `${pct}%`;
-                barra.append(relleno);
-                progFila.append(barra, nodo('small', '', `${actual}/${l.meta}`));
+                progFila.append(crearBarraProgreso(pct), nodo('small', '', `${actual}/${l.meta}`));
                 card.append(progFila);
             }
             return card;
@@ -2730,6 +3666,7 @@
         const miPos = modoRankingActual === 'semanal' ? rankings.miPosSemanal : rankings.miPosHistorica;
 
         if (nota) {
+            nota.hidden = false;
             const prefijo = modoRankingActual === 'semanal' ? `Semana ${rankings.semana} (Bolivia)` : 'Ranking histórico total';
             let metaTxt = '';
             if (miPos === 1) {
@@ -2759,14 +3696,9 @@
             const esYo = perfil && f.id === perfil.id;
             const podioClase = f.puesto >= 1 && f.puesto <= 3 ? ` puesto-${f.puesto}` : '';
             const li = nodo('li', `ranking-juego-item${podioClase}${esYo ? ' es-yo' : ''}`);
-            const muestra = nodo('span', 'muestra-color');
-            const col = Arte.COLORES[Arte.indiceColor(f.color)];
-            const h1 = colorCssSeguro(col ? col.hex : '#2dd4c5');
-            const h2 = colorCssSeguro(col && col.hex2 ? col.hex2 : h1);
-            muestra.style.background = `linear-gradient(135deg, ${h1} 15%, ${h2} 95%)`;
             li.append(
                 nodo('span', 'ranking-juego-puesto', `#${f.puesto}`),
-                muestra,
+                crearMuestraColorId(f.color),
                 nodo('span', 'ranking-juego-nombre', `${textoSeguro(f.apodo, 16)} (Nv.${f.nivel})`),
                 nodo('span', 'ranking-juego-xp', `${Number(f.xp || 0).toLocaleString('es-BO')} XP`)
             );
@@ -2895,6 +3827,13 @@
             return;
         }
         if (tutorialAbierto) {
+            if (e.key === 'Tab') {
+                e.preventDefault();
+                if (btnCerrarTutorial && typeof btnCerrarTutorial.focus === 'function') {
+                    btnCerrarTutorial.focus();
+                }
+                return;
+            }
             if (e.key === 'Escape' || e.key === 'Enter') {
                 e.preventDefault();
                 cerrarTutorial();
@@ -2903,7 +3842,11 @@
         }
         if (e.key === 'Escape') {
             if (elEmotesBandeja && !elEmotesBandeja.hidden) {
-                cerrarEmotes();
+                cerrarEmotes(true);
+                return;
+            }
+            if (salaAbierta) {
+                cerrarSala(true);
                 return;
             }
             if (expandido) {
@@ -2914,8 +3857,11 @@
         if (!autenticado || e.ctrlKey || e.metaKey || e.altKey) return;
         const tag = e.target && e.target.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
+        if (!enPantalla && !expandido) return;
 
         const k = e.key.toLowerCase();
+        const esTab = Boolean(e.target && typeof e.target.getAttribute === 'function' && e.target.getAttribute('role') === 'tab');
+        if (esTab && ['arrowleft', 'arrowright', 'home', 'end'].includes(k)) return;
         if (k === ' ' && (tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY')) return;
         if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
             if (k.startsWith('arrow') && enPantalla) e.preventDefault();
@@ -2930,6 +3876,10 @@
             enviar({ t: 'hab', id: 'nova' });
         } else if (k === 'm') {
             alternarMusica();
+        } else if (k === 'r' && saludoRapido && saludoRapido.hasta > performance.now()) {
+            AudioFx.desbloquear();
+            enviar({ t: 'emote', id: saludoRapido.emoteId });
+            limpiarSaludoRapido();
         } else if (catalogo && k >= '1' && k <= '8') {
             const em = catalogo.emotes[Number(k) - 1];
             if (em) enviar({ t: 'emote', id: em.id });
@@ -3086,12 +4036,7 @@
             || estuvoOffline;
         if (!pausaManualPorCodigo && socketMuerto && (reconexionPendiente || tieneSesionPendiente())) {
             if (document.hidden) {
-                if (ws) {
-                    cerrarSocketActual(4008, 'Cambio de red');
-                    detenerBucle();
-                    AudioFx.detenerMusica();
-                    limpiarEstadoMundo();
-                }
+                if (ws) detenerSesionEnCurso(4008, 'Cambio de red');
                 reconexionPendiente = true;
                 estuvoOffline = false;
                 return;
@@ -3101,6 +4046,16 @@
             mostrarEstadoConexion(true, 'Señal recuperada', 'Reconectando con Valle Chispa…');
             conectar(Boolean(ws));
             return;
+        }
+        if (ws && socketMuerto) {
+            detenerSesionEnCurso(4008, 'Cambio de red');
+            if (!pausaManualPorCodigo) {
+                if (!elEntrada || !elEntrada.hidden) {
+                    mostrarEstadoConexion(false);
+                } else {
+                    mostrarEstadoConexion(true, 'Conexión interrumpida', 'Toca «Reintentar» para volver a Valle Chispa.');
+                }
+            }
         }
         estuvoOffline = false;
     });
@@ -3114,7 +4069,7 @@
         if (timerAjusteFs) { clearTimeout(timerAjusteFs); timerAjusteFs = null; }
         if (timerOrientacion1) { clearTimeout(timerOrientacion1); timerOrientacion1 = null; }
         if (timerOrientacion2) { clearTimeout(timerOrientacion2); timerOrientacion2 = null; }
-        if (timerSaludoEmote) { clearTimeout(timerSaludoEmote); timerSaludoEmote = null; }
+        limpiarSaludoRapido();
         if (timerCelebracion) {
             clearTimeout(timerCelebracion);
             timerCelebracion = null;
@@ -3125,6 +4080,7 @@
         cerrarEmotes();
         detenerBucle();
         detenerPreviewEntrada();
+        detenerPreviewAspecto();
         AudioFx.pausarMusica(true);
         if (autenticado && !pausadoEnServidor) {
             pausadoEnServidor = true;
@@ -3174,6 +4130,7 @@
     } else {
         enPantalla = true;
         sincronizarPreviewEntrada();
+        sincronizarPreviewAspecto();
     }
 
     function iniciarBucle() {
@@ -3413,24 +4370,70 @@
             }
 
             // Capa del mundo con camara centrada y recorte por vista (culling)
+            let aliadosVisibles = 0;
+            let aliadoGuia = null;
+            let seguidoPos = null;
+            const emotePings = [];
             ctx.save();
             try {
                 ctx.translate(anchoLogico / 2, altoLogico / 2);
                 ctx.scale(escalaCamara, escalaCamara);
                 ctx.translate(-vistaCamX, -vistaCamY);
 
-                // 1b. Motitas ambientales suaves por zona
+                // 1b. Motitas ambientales con silueta propia por bioma
                 if (motasAmbiente.length > 0 && typeof Arte.arcSeguro === 'function') {
+                    const tieneEstrellaAmb = typeof Arte.dibujarEstrella === 'function';
                     ctx.save();
                     try {
                         for (let i = 0; i < motasAmbiente.length; i++) {
                             const m = motasAmbiente[i];
                             if (!enVista(m.x, m.y, 12)) continue;
-                            ctx.globalAlpha = 0.25 + Math.sin(t * 2.5 + m.fase) * 0.16;
-                            ctx.fillStyle = m.col;
-                            ctx.beginPath();
-                            Arte.arcSeguro(ctx, m.x, m.y, m.r);
-                            ctx.fill();
+                            ctx.globalAlpha = 0.28 + Math.sin(t * 2.5 + m.fase) * 0.17;
+                            if (yo.zonaIdx === 2) {
+                                // Forja Chispa: brasas romboidales ascendentes
+                                ctx.fillStyle = m.col;
+                                ctx.beginPath();
+                                ctx.moveTo(m.x, m.y - m.r * 1.45);
+                                ctx.lineTo(m.x + m.r * 0.95, m.y);
+                                ctx.lineTo(m.x, m.y + m.r * 1.45);
+                                ctx.lineTo(m.x - m.r * 0.95, m.y);
+                                ctx.closePath();
+                                ctx.fill();
+                            } else if (yo.zonaIdx === 3 && tieneEstrellaAmb) {
+                                // Cima Estelar: destellos estelares de 4 puntas
+                                ctx.fillStyle = m.col;
+                                Arte.dibujarEstrella(ctx, m.x, m.y, 4, m.r * 1.9, m.r * 0.65, t + m.fase);
+                                ctx.fill();
+                            } else if (yo.zonaIdx === 4) {
+                                // Lago Cuarzo: burbujitas luminosas huecas con puntito de brillo
+                                ctx.strokeStyle = m.col;
+                                ctx.lineWidth = 1.1;
+                                ctx.beginPath();
+                                Arte.arcSeguro(ctx, m.x, m.y, m.r * 1.25);
+                                ctx.stroke();
+                            } else if (yo.zonaIdx === 1) {
+                                // Bosque Brisa: luciérnagas con halo suave y núcleo brillante
+                                ctx.fillStyle = m.col;
+                                ctx.beginPath();
+                                Arte.arcSeguro(ctx, m.x, m.y, m.r * 2.1);
+                                ctx.fill();
+                                ctx.globalAlpha = Math.min(0.85, (0.28 + Math.sin(t * 2.5 + m.fase) * 0.17) * 2);
+                                ctx.fillStyle = '#fef9c3';
+                                ctx.beginPath();
+                                Arte.arcSeguro(ctx, m.x, m.y, Math.max(0.8, m.r * 0.72));
+                                ctx.fill();
+                            } else if (enVivoJuego && tieneEstrellaAmb) {
+                                // Plaza Central en directo: chispitas doradas festivas
+                                ctx.fillStyle = m.col;
+                                Arte.dibujarEstrella(ctx, m.x, m.y, 4, m.r * 1.75, m.r * 0.62, t * 1.2 + m.fase);
+                                ctx.fill();
+                            } else {
+                                // Plaza Central: motas cálidas de chispa
+                                ctx.fillStyle = m.col;
+                                ctx.beginPath();
+                                Arte.arcSeguro(ctx, m.x, m.y, m.r);
+                                ctx.fill();
+                            }
                         }
                     } catch { /* ignore */ } finally {
                         ctx.restore();
@@ -3471,11 +4474,31 @@
                             ctx.lineWidth = 2;
                             ctx.stroke();
 
-                            if (prog > 0.6) {
+                            // Cuatro miras giratorias en el perímetro del telégrafo para anticipar el impacto
+                            ctx.strokeStyle = ef.dorado ? '#fef08a' : '#ffe4e6';
+                            ctx.lineWidth = 2;
+                            ctx.beginPath();
+                            for (let k = 0; k < 4; k++) {
+                                const aM = prog * 1.6 + (k * Math.PI) / 2;
+                                const cA = Math.cos(aM);
+                                const sA = Math.sin(aM);
+                                ctx.moveTo(ef.x + cA * Math.max(4, rBase - 8), ef.y + sA * Math.max(4, rBase - 8));
+                                ctx.lineTo(ef.x + cA * (rBase + 4), ef.y + sA * (rBase + 4));
+                            }
+                            ctx.stroke();
+
+                            if (prog > 0.55) {
+                                const rAlerta = 4 + (prog - 0.55) * 11;
                                 ctx.fillStyle = ef.dorado ? '#fef08a' : '#fff1f2';
                                 ctx.beginPath();
-                                Arte.arcSeguro(ctx, ef.x, ef.y, 4 + (prog - 0.6) * 10);
+                                Arte.arcSeguro(ctx, ef.x, ef.y, rAlerta);
                                 ctx.fill();
+                                if (typeof Arte.dibujarEstrella === 'function') {
+                                    ctx.strokeStyle = ef.dorado ? '#fbbf24' : '#fb7185';
+                                    ctx.lineWidth = 1.6;
+                                    Arte.dibujarEstrella(ctx, ef.x, ef.y, 4, rAlerta * 1.75, rAlerta * 0.6, prog * 3);
+                                    ctx.stroke();
+                                }
                             }
                         } catch { /* ignore */ } finally {
                             ctx.restore();
@@ -3496,7 +4519,7 @@
                 if (destello && enVista(destello.x, destello.y, 190)) {
                     ctx.save();
                     try {
-                        Arte.dibujarDestelloZona(ctx, destello.x, destello.y, destello.color, destello.seg, t);
+                        Arte.dibujarDestelloZona(ctx, destello.x, destello.y, destello.color, destello.seg, t, destello.equipo || 0);
                     } catch { /* ignore */ } finally {
                         ctx.restore();
                     }
@@ -3567,15 +4590,17 @@
                     }
                 }
 
-                // 7. Vínculos cooperativos sutiles con aliados cercanos (muestra el alcance del bono de equipo)
+                // 7. Vínculos cooperativos sutiles con pulso viajero hacia aliados cercanos
                 if (yo.aliadosCerca > 0 && !(yo.flags & 1) && typeof ctx.moveTo === 'function' && typeof ctx.lineTo === 'function') {
                     let enlaces = 0;
+                    const tieneArcEnl = typeof Arte.arcSeguro === 'function';
                     ctx.save();
                     try {
-                        ctx.strokeStyle = 'rgba(45, 212, 197, 0.34)';
+                        ctx.strokeStyle = 'rgba(45, 212, 197, 0.36)';
                         ctx.lineWidth = 2;
                         if (typeof ctx.setLineDash === 'function') ctx.setLineDash(DASH_6_6);
                         ctx.beginPath();
+                        const puntosEnlace = [];
                         for (const p of remotos.values()) {
                             if (p.flags & 5) continue;
                             const dx = p.x - yo.x;
@@ -3583,22 +4608,95 @@
                             if (dx * dx + dy * dy <= 195 * 195) {
                                 ctx.moveTo(yo.x, yo.y + 8);
                                 ctx.lineTo(p.x, p.y + 8);
+                                if (tieneArcEnl) puntosEnlace.push([p.x, p.y]);
                                 enlaces++;
                                 if (enlaces >= 3) break;
                             }
                         }
                         if (enlaces > 0) ctx.stroke();
                         if (typeof ctx.setLineDash === 'function') ctx.setLineDash(DASH_VACIO);
+                        if (tieneArcEnl && puntosEnlace.length > 0) {
+                            for (let k = 0; k < puntosEnlace.length; k++) {
+                                const frac = (t * 0.95 + k * 0.33) % 1;
+                                const bx = yo.x + (puntosEnlace[k][0] - yo.x) * frac;
+                                const by = yo.y + 8 + (puntosEnlace[k][1] - yo.y) * frac;
+                                ctx.fillStyle = 'rgba(45, 212, 197, 0.45)';
+                                ctx.beginPath();
+                                Arte.arcSeguro(ctx, bx, by, 4.4);
+                                ctx.fill();
+                                ctx.fillStyle = '#fef08a';
+                                ctx.beginPath();
+                                Arte.arcSeguro(ctx, bx, by, 2.1);
+                                ctx.fill();
+                            }
+                        }
                     } catch { /* ignore */ } finally {
                         ctx.restore();
                     }
                 }
 
                 // 7b. Otros jugadores (solo visibles en pantalla, reutilizando optsRemoto sin crear basura)
+                const radCuraYo = perfil && perfil.estilo === 'guardian' ? 260 : 220;
+                const radCuraYo2 = radCuraYo * radCuraYo;
+                let hayAliadoHeridoCerca = false;
+                let mejorScoreGuia = Infinity;
+
                 for (const [id, p] of remotos.entries()) {
-                    if (!enVista(p.x, p.y, 92)) continue;
                     const meta = metas.get(id);
                     const em = emotesActivos.get(id);
+                    const emActivo = Boolean(em && em.hasta > ahora);
+                    const pausadoP = Boolean(p.flags & 4);
+                    const caidoP = Boolean((p.flags & 1) && !pausadoP);
+                    const activoP = !(p.flags & 5);
+                    const esSeguidoP = Boolean(aliadoSeguido && aliadoSeguido.id === id);
+                    const dxP = p.x - yo.x;
+                    const dyP = p.y - yo.y;
+                    const d2P = dxP * dxP + dyP * dyP;
+                    const enEquipoP = yo.aliadosCerca > 0 && !(yo.flags & 1) && activoP && d2P <= 195 * 195;
+                    const heridoP = activoP && p.mhp > 0 && p.hp < p.mhp * 0.65;
+                    const necesitaCuraP = heridoP && d2P <= radCuraYo2;
+                    const puedeRescatarP = caidoP && d2P <= radCuraYo2 && yo.cd2 === 0 && !(yo.flags & 1);
+                    if (necesitaCuraP || puedeRescatarP) hayAliadoHeridoCerca = true;
+                    if (esSeguidoP) seguidoPos = [p.x, p.y];
+                    if (emActivo) {
+                        emotePings.push([p.x, p.y, em.tono === 'alerta' || em.tono === 'jefe']);
+                    }
+
+                    const visibleP = enVista(p.x, p.y, 92);
+                    const enPantallaP = enVista(p.x, p.y, 24);
+                    if (activoP && enPantallaP) {
+                        aliadosVisibles++;
+                    }
+                    if (!pausadoP && !enPantallaP) {
+                        const urgenteRescate = caidoP && yo.cd2 === 0 && !(yo.flags & 1) && d2P <= 540 * 540;
+                        const urgenteCura = heridoP && yo.cd2 === 0 && !(yo.flags & 1) && d2P <= 540 * 540;
+                        const urgenteEm = activoP && emActivo && d2P <= 620 * 620;
+                        if (activoP || urgenteRescate || esSeguidoP) {
+                            const prioridad = urgenteRescate ? 0 : urgenteCura ? 1 : esSeguidoP ? 2 : urgenteEm ? 3 : 4;
+                            const score = prioridad * 1e9 + d2P;
+                            if (score < mejorScoreGuia) {
+                                mejorScoreGuia = score;
+                                const nomSeg = (meta && meta.apodo) || (aliadoSeguido && aliadoSeguido.apodo) || 'EQUIPO';
+                                const etqG = urgenteRescate
+                                    ? 'RESCATAR'
+                                    : urgenteCura
+                                        ? 'CURAR'
+                                        : esSeguidoP
+                                            ? nomSeg
+                                            : urgenteEm
+                                                ? (em.tono === 'alerta' ? '¡CUIDADO!' : em.tono === 'jefe' ? '¡JEFE!' : '¡HOLA!')
+                                                : 'EQUIPO';
+                                const colG = (urgenteRescate || urgenteCura)
+                                    ? '#34d399'
+                                    : esSeguidoP
+                                        ? '#fde047'
+                                        : urgenteEm && em.tono !== 'saludo' ? '#fbbf24' : '#2dd4c5';
+                                aliadoGuia = { x: p.x, y: p.y, etq: etqG, col: colG, urgente: urgenteRescate || urgenteCura || esSeguidoP || urgenteEm };
+                            }
+                        }
+                    }
+
+                    if (!visibleP) continue;
                     optsRemoto.id = id;
                     optsRemoto.apodo = meta ? meta.apodo : 'Chispa';
                     optsRemoto.nivel = meta ? meta.nivel : 1;
@@ -3606,13 +4704,19 @@
                     optsRemoto.sombreroIdx = meta ? meta.sombreroIdx : 0;
                     optsRemoto.auraIdx = meta ? meta.auraIdx : 0;
                     optsRemoto.mascotaIdx = meta ? meta.mascotaIdx : 0;
+                    optsRemoto.estilo = meta && meta.estilo ? meta.estilo : '';
+                    optsRemoto.enEquipo = enEquipoP;
+                    optsRemoto.necesitaCura = necesitaCuraP && yo.cd2 === 0 && !(yo.flags & 1);
+                    optsRemoto.puedeRescatar = puedeRescatarP;
+                    optsRemoto.seguido = esSeguidoP;
                     optsRemoto.hp = p.hp;
                     optsRemoto.mhp = p.mhp;
                     optsRemoto.flags = p.flags;
                     optsRemoto.dirX = p.dirX || 0;
                     optsRemoto.dirY = p.dirY || 0;
                     optsRemoto.mov = p.mov || 0;
-                    optsRemoto.emoteTexto = em && em.hasta > ahora ? em.texto : '';
+                    optsRemoto.emoteTexto = emActivo ? em.texto : '';
+                    optsRemoto.emoteTono = emActivo ? (em.tono || 'saludo') : '';
                     ctx.save();
                     try {
                         Arte.dibujarChispin(ctx, p.x, p.y, optsRemoto, t);
@@ -3621,10 +4725,57 @@
                     }
                 }
 
+                if (aliadoSeguido && !seguidoPos) {
+                    const centroZ = ZONAS_CENTROS[aliadoSeguido.zonaIdx] || ZONAS_CENTROS[0];
+                    seguidoPos = centroZ;
+                    const dxZ = centroZ[0] - yo.x;
+                    const dyZ = centroZ[1] - yo.y;
+                    if ((!aliadoGuia || !aliadoGuia.urgente) && (dxZ * dxZ + dyZ * dyZ) > 220 * 220) {
+                        aliadoGuia = {
+                            x: centroZ[0],
+                            y: centroZ[1],
+                            etq: aliadoSeguido.apodo || 'EQUIPO',
+                            col: '#fde047',
+                            urgente: true,
+                        };
+                    }
+                }
+
+                if (!aliadoGuia && aliadosVisibles === 0 && lejanos.length > 0) {
+                    let mejorLej = null;
+                    let mejorLejD2 = Infinity;
+                    for (let i = 0; i < lejanos.length; i++) {
+                        const pt = lejanos[i];
+                        const dxL = pt[0] - yo.x;
+                        const dyL = pt[1] - yo.y;
+                        const d2L = dxL * dxL + dyL * dyL;
+                        if (d2L < mejorLejD2) {
+                            mejorLejD2 = d2L;
+                            mejorLej = pt;
+                        }
+                    }
+                    if (mejorLej) {
+                        aliadoGuia = {
+                            x: mejorLej[0],
+                            y: mejorLej[1],
+                            etq: lejanos.length >= 2 ? `EQUIPO ×${lejanos.length}` : 'ALIADO',
+                            col: '#2dd4c5',
+                            urgente: false,
+                        };
+                    }
+                }
+
+                const mostrarPulsoCura = hayAliadoHeridoCerca && yo.cd2 === 0 && !(yo.flags & 1);
+                if (btnHabNova && btnHabNova.classList && hudCache.aliadoHerido !== mostrarPulsoCura) {
+                    hudCache.aliadoHerido = mostrarPulsoCura;
+                    btnHabNova.classList.toggle('aliado-herido', mostrarPulsoCura);
+                }
+
                 // 8. Jugador local
                 if (perfil) {
                     const emYo = emotesActivos.get(perfil.id);
-                    const emoteTexto = emYo && emYo.hasta > ahora ? emYo.texto : '';
+                    const emYoAct = Boolean(emYo && emYo.hasta > ahora);
+                    const emoteTexto = emYoAct ? emYo.texto : '';
                     const koSegYo = (yo.flags & 1) && koHastaMs > ahora ? Math.max(1, Math.ceil((koHastaMs - ahora) / 1000)) : 0;
                     ctx.save();
                     try {
@@ -3648,6 +4799,7 @@
                             mov: yo.mov,
                             aliadosCerca: yo.aliadosCerca,
                             emoteTexto,
+                            emoteTono: emYoAct ? (emYo.tono || 'saludo') : '',
                         }, t);
                     } catch { /* ignore */ } finally {
                         ctx.restore();
@@ -3680,6 +4832,18 @@
                             if (pt.forma === 'estrella' && tieneEstrella) {
                                 Arte.dibujarEstrella(ctx, pt.x, pt.y, 4, rad * 1.65, rad * 0.6, (pt.rot || 0) + pClamped * 2.5);
                                 ctx.fill();
+                            } else if (pt.forma === 'chispa') {
+                                const vMag = Math.hypot(pt.vx, pt.vy) || 1;
+                                const largo = Math.max(3, rad * 3.1);
+                                const nx = pt.vx / vMag;
+                                const ny = pt.vy / vMag;
+                                ctx.strokeStyle = pt.col;
+                                ctx.lineWidth = Math.max(1.2, rad * 0.72);
+                                ctx.lineCap = 'round';
+                                ctx.beginPath();
+                                ctx.moveTo(pt.x - nx * largo, pt.y - ny * largo);
+                                ctx.lineTo(pt.x + nx * largo * 0.4, pt.y + ny * largo * 0.4);
+                                ctx.stroke();
                             } else if (pt.forma === 'rombo') {
                                 ctx.beginPath();
                                 ctx.moveTo(pt.x, pt.y - rad * 1.35);
@@ -3703,7 +4867,7 @@
                 for (let i = 0; i < efectos.length; i++) {
                     const ef = efectos[i];
                     if (ef.tipo === 't' || ef.tipo === 'tl') continue;
-                    if (ef.tipo === 'b' || ef.tipo === 'sal') {
+                    if (ef.tipo === 'b' || ef.tipo === 'sal' || ef.tipo === 'hbeam') {
                         if (!lineaEnVista(ef.x1, ef.y1, ef.x2, ef.y2, 24, vMinX, vMaxX, vMinY, vMaxY)) continue;
                     } else {
                         const padEf = ef.tipo === 'jko' ? 200 : Math.max(60, (Number(ef.rc || ef.r) || 80) + 24);
@@ -3717,12 +4881,20 @@
                         if (ef.tipo === 'b') {
                             const palB = Arte.COLORES[ef.c];
                             const col = (palB && palB.hex) || '#2dd4c5';
+                            const dxB = ef.x2 - ef.x1;
+                            const dyB = ef.y2 - ef.y1;
+                            const lenB = Math.hypot(dxB, dyB) || 1;
+                            const quiebre = (((ef.x1 + ef.y1) & 1) ? 1 : -1) * Math.min(7, lenB * 0.06);
+                            const mxB = (ef.x1 + ef.x2) * 0.5 - (dyB / lenB) * quiebre;
+                            const myB = (ef.y1 + ef.y2) * 0.5 + (dxB / lenB) * quiebre;
                             ctx.lineCap = 'round';
-                            // Halo exterior luminoso del rayo chispa
+                            ctx.lineJoin = 'round';
+                            // Halo exterior eléctrico del rayo chispa
                             ctx.strokeStyle = col;
-                            ctx.lineWidth = Math.max(2, 7.5 * alfa + 1.5);
+                            ctx.lineWidth = Math.max(2, 7.6 * alfa + 1.5);
                             ctx.beginPath();
                             ctx.moveTo(ef.x1, ef.y1);
+                            ctx.lineTo(mxB, myB);
                             ctx.lineTo(ef.x2, ef.y2);
                             ctx.stroke();
                             // Núcleo blanco nítido
@@ -3730,12 +4902,19 @@
                             ctx.lineWidth = Math.max(1, 2.6 * alfa);
                             ctx.beginPath();
                             ctx.moveTo(ef.x1, ef.y1);
+                            ctx.lineTo(mxB, myB);
                             ctx.lineTo(ef.x2, ef.y2);
                             ctx.stroke();
-                            // Destello de impacto en el blanco
+                            // Destello de salida y estrella de impacto en el blanco
+                            if (typeof Arte.arcSeguro === 'function') {
+                                ctx.fillStyle = (palB && palB.brillo) || '#ffffff';
+                                ctx.beginPath();
+                                Arte.arcSeguro(ctx, ef.x1, ef.y1, 4.5 * alfa + 1);
+                                ctx.fill();
+                            }
                             if (typeof Arte.dibujarEstrella === 'function') {
                                 ctx.fillStyle = (palB && palB.brillo) || '#ffffff';
-                                Arte.dibujarEstrella(ctx, ef.x2, ef.y2, 4, 8.5 * alfa + 2, 2.8 * alfa + 0.8, prog * 2);
+                                Arte.dibujarEstrella(ctx, ef.x2, ef.y2, 4, 9.5 * alfa + 2.2, 3 * alfa + 0.8, prog * 2.4);
                                 ctx.fill();
                             }
                         } else if (ef.tipo === 'n' || ef.tipo === 'jn' || ef.tipo === 'lv') {
@@ -3746,7 +4925,7 @@
                             ctx.fillStyle = ef.tipo === 'n'
                                 ? 'rgba(45, 212, 197, 0.14)'
                                 : ef.tipo === 'lv'
-                                    ? 'rgba(253, 224, 71, 0.14)'
+                                    ? 'rgba(253, 224, 71, 0.16)'
                                     : ef.dorado ? 'rgba(251, 191, 36, 0.14)' : 'rgba(251, 113, 133, 0.14)';
                             ctx.beginPath();
                             Arte.arcSeguro(ctx, ef.x, ef.y, rad);
@@ -3765,16 +4944,48 @@
                             Arte.arcSeguro(ctx, ef.x, ef.y, Math.max(4, rad * 0.84));
                             ctx.stroke();
 
+                            // Destellos estelares viajando sobre la cresta de la onda
+                            if ((ef.tipo === 'n' || ef.tipo === 'lv') && typeof Arte.dibujarEstrella === 'function') {
+                                ctx.fillStyle = ef.tipo === 'lv' ? '#fef08a' : '#99f6e4';
+                                const cant = ef.tipo === 'lv' ? 6 : 4;
+                                for (let k = 0; k < cant; k++) {
+                                    const angO = prog * 2.2 + (k * Math.PI * 2) / cant;
+                                    Arte.dibujarEstrella(ctx, ef.x + Math.cos(angO) * rad, ef.y + Math.sin(angO) * rad, 4, 6.2 * alfa + 1.5, 2.2 * alfa + 0.6, angO);
+                                    ctx.fill();
+                                }
+                            }
+
                             if (ef.tipo === 'n' && ef.rc > rBase) {
+                                const rCura = ef.rc * (0.3 + prog * 0.7);
                                 ctx.strokeStyle = '#34d399';
                                 ctx.lineWidth = 2.6;
                                 ctx.setLineDash(DASH_8_6);
                                 ctx.beginPath();
-                                Arte.arcSeguro(ctx, ef.x, ef.y, ef.rc * (0.3 + prog * 0.7));
+                                Arte.arcSeguro(ctx, ef.x, ef.y, rCura);
                                 ctx.stroke();
                                 ctx.setLineDash(DASH_VACIO);
+                                // Cruces curativas en el perímetro de sanación
+                                ctx.strokeStyle = '#a7f3d0';
+                                ctx.lineWidth = 1.8;
+                                ctx.beginPath();
+                                for (let k = 0; k < 4; k++) {
+                                    const aC = -prog * 1.4 + (k * Math.PI) / 2;
+                                    const cx = ef.x + Math.cos(aC) * rCura;
+                                    const cy = ef.y + Math.sin(aC) * rCura;
+                                    ctx.moveTo(cx - 3.5, cy);
+                                    ctx.lineTo(cx + 3.5, cy);
+                                    ctx.moveTo(cx, cy - 3.5);
+                                    ctx.lineTo(cx, cy + 3.5);
+                                }
+                                ctx.stroke();
                             }
                             if (ef.tipo === 'lv') {
+                                // Columna ascendente de luz dorada al subir de nivel
+                                if (typeof ctx.fillRect === 'function') {
+                                    const wCol = Math.max(8, 32 * alfa);
+                                    ctx.fillStyle = 'rgba(254, 240, 138, 0.24)';
+                                    ctx.fillRect(ef.x - wCol / 2, ef.y - 78 - prog * 28, wCol, 96);
+                                }
                                 ctx.strokeStyle = '#ff8419';
                                 ctx.lineWidth = 2.8;
                                 ctx.beginPath();
@@ -3796,29 +5007,72 @@
                             ctx.beginPath();
                             Arte.arcSeguro(ctx, ef.x, ef.y, rad);
                             ctx.stroke();
+                            if (ef.tipo === 'd') {
+                                ctx.strokeStyle = '#fef08a';
+                                ctx.lineWidth = 1.6;
+                                ctx.beginPath();
+                                Arte.arcSeguro(ctx, ef.x, ef.y, Math.max(4, rad * 0.65));
+                                ctx.stroke();
+                                // Destellos radiales de velocidad en el arranque de Impulso
+                                ctx.beginPath();
+                                for (let k = 0; k < 4; k++) {
+                                    const aD = (k * Math.PI) / 2 + Math.PI / 4;
+                                    ctx.moveTo(ef.x + Math.cos(aD) * (rad * 0.8), ef.y + Math.sin(aD) * (rad * 0.8));
+                                    ctx.lineTo(ef.x + Math.cos(aD) * (rad + 10), ef.y + Math.sin(aD) * (rad + 10));
+                                }
+                                ctx.stroke();
+                            }
+                            if (ef.tipo === 'c' && typeof Arte.dibujarEstrella === 'function') {
+                                ctx.fillStyle = '#fef08a';
+                                Arte.dibujarEstrella(ctx, ef.x, ef.y, 4, 8 * alfa + 1.5, 2.5 * alfa + 0.6, prog * 2.5);
+                                ctx.fill();
+                            }
                             if (ef.tipo === 'jko') {
                                 ctx.strokeStyle = '#ffffff';
                                 ctx.lineWidth = 2.4;
                                 ctx.beginPath();
                                 Arte.arcSeguro(ctx, ef.x, ef.y, 18 + prog * 105);
                                 ctx.stroke();
+                                // Rayos radiales triunfales al vencer al Coloso
+                                ctx.strokeStyle = ef.dorado ? '#fef08a' : '#fda4af';
+                                ctx.lineWidth = 2.4;
+                                ctx.lineCap = 'round';
+                                ctx.beginPath();
+                                for (let k = 0; k < 8; k++) {
+                                    const aJ = prog * 0.5 + (k * Math.PI) / 4;
+                                    const r1 = 22 + prog * 70;
+                                    const r2 = r1 + 36 * alfa + 8;
+                                    ctx.moveTo(ef.x + Math.cos(aJ) * r1, ef.y + Math.sin(aJ) * r1);
+                                    ctx.lineTo(ef.x + Math.cos(aJ) * r2, ef.y + Math.sin(aJ) * r2);
+                                }
+                                ctx.stroke();
                             }
                             if (ef.tipo === 'c' && ef.propio && (ef.xp || ef.ch)) {
-                                const lbl = ef.ch > 0 ? `+${ef.xp} XP · +${ef.ch} ✨` : `+${ef.xp} XP`;
-                                dibujarTextoFlotante(lbl, ef.x, ef.y - 10 - prog * 24, '#fef08a');
+                                dibujarTextoFlotante(textoPremioFlotante('', ef.xp, ef.ch), ef.x, ef.y - 10 - prog * 24, '#fef08a');
                             }
                         } else if (ef.tipo === 'mktxt') {
-                            const lbl = ef.ch > 0 ? `+${ef.xp} XP · +${ef.ch} ✨` : `+${ef.xp} XP`;
-                            dibujarTextoFlotante(lbl, ef.x, ef.y - 14 - prog * 28, '#a7f3d0');
+                            dibujarTextoFlotante(textoPremioFlotante(ef.as ? '¡Asistencia!' : '', ef.xp, ef.ch), ef.x, ef.y - 14 - prog * 28, ef.as ? '#99f6e4' : '#a7f3d0');
                         } else if (ef.tipo === 'h') {
                             const pop = prog < 0.18 ? 0.8 + (prog / 0.18) * 0.35 : Math.max(1, 1.15 - (prog - 0.18) * 0.25);
                             const ty = ef.y - prog * 30;
                             ctx.translate(ef.x, ty);
                             ctx.scale(pop, pop);
-                            if (ef.crit && typeof Arte.dibujarEstrella === 'function') {
-                                ctx.fillStyle = 'rgba(255, 132, 25, 0.45)';
-                                Arte.dibujarEstrella(ctx, 0, -5, 4, 14, 5, prog);
-                                ctx.fill();
+                            if (ef.crit) {
+                                // Cortes luminosos cruzados detrás del impacto crítico
+                                ctx.strokeStyle = 'rgba(254, 240, 138, 0.78)';
+                                ctx.lineWidth = 2;
+                                ctx.lineCap = 'round';
+                                ctx.beginPath();
+                                ctx.moveTo(-14, -15);
+                                ctx.lineTo(14, 5);
+                                ctx.moveTo(14, -15);
+                                ctx.lineTo(-14, 5);
+                                ctx.stroke();
+                                if (typeof Arte.dibujarEstrella === 'function') {
+                                    ctx.fillStyle = 'rgba(255, 132, 25, 0.45)';
+                                    Arte.dibujarEstrella(ctx, 0, -5, 4, 14, 5, prog);
+                                    ctx.fill();
+                                }
                             }
                             dibujarTextoFlotante(
                                 ef.crit ? `-${ef.d}!` : `-${ef.d}`,
@@ -3829,13 +5083,72 @@
                         } else if (ef.tipo === 'hd') {
                             dibujarTextoFlotante(`-${ef.d}`, ef.x, ef.y - prog * 24, '#fb7185', '800 14px system-ui, sans-serif');
                         } else if (ef.tipo === 'hl') {
-                            dibujarTextoFlotante(`+${ef.v} ♥`, ef.x, ef.y - prog * 26, '#34d399', '800 14px system-ui, sans-serif');
+                            const hy = ef.y - prog * 26;
+                            ctx.strokeStyle = '#6ee7b7';
+                            ctx.lineWidth = 1.8;
+                            ctx.beginPath();
+                            ctx.moveTo(ef.x - 3.5, hy - 15);
+                            ctx.lineTo(ef.x + 3.5, hy - 15);
+                            ctx.moveTo(ef.x, hy - 18.5);
+                            ctx.lineTo(ef.x, hy - 11.5);
+                            ctx.stroke();
+                            const lblHl = ef.deApodo ? `+${ef.v} ♥ (${ef.deApodo})` : `+${ef.v} ♥`;
+                            dibujarTextoFlotante(lblHl, ef.x, hy, '#34d399', '800 14px system-ui, sans-serif');
+                        } else if (ef.tipo === 'hbeam') {
+                            ctx.lineCap = 'round';
+                            ctx.strokeStyle = '#34d399';
+                            ctx.lineWidth = Math.max(1.6, 4.5 * alfa);
+                            ctx.beginPath();
+                            ctx.moveTo(ef.x1, ef.y1);
+                            ctx.lineTo(ef.x2, ef.y2);
+                            ctx.stroke();
+                            ctx.strokeStyle = '#d1fae5';
+                            ctx.lineWidth = Math.max(1, 1.8 * alfa);
+                            ctx.stroke();
+                            if (typeof Arte.arcSeguro === 'function') {
+                                const ox = ef.x1 + (ef.x2 - ef.x1) * prog;
+                                const oy = ef.y1 + (ef.y2 - ef.y1) * prog;
+                                ctx.fillStyle = '#a7f3d0';
+                                ctx.beginPath();
+                                Arte.arcSeguro(ctx, ox, oy, 4.8 * alfa + 1.4);
+                                ctx.fill();
+                            }
+                        } else if (ef.tipo === 'resfx') {
+                            if (typeof Arte.arcSeguro === 'function') {
+                                const radR = 16 + prog * 48;
+                                ctx.strokeStyle = '#34d399';
+                                ctx.lineWidth = 3.4;
+                                ctx.beginPath();
+                                Arte.arcSeguro(ctx, ef.x, ef.y, radR);
+                                ctx.stroke();
+                                ctx.strokeStyle = '#fef08a';
+                                ctx.lineWidth = 1.6;
+                                ctx.beginPath();
+                                Arte.arcSeguro(ctx, ef.x, ef.y, Math.max(4, radR * 0.68));
+                                ctx.stroke();
+                            }
+                        } else if (ef.tipo === 'restxt') {
+                            dibujarTextoFlotante(ef.texto || '¡Rescate!', ef.x, ef.y - prog * 28, ef.col || '#6ee7b7', '900 13.5px system-ui, sans-serif');
+                        } else if (ef.tipo === 'em') {
+                            if (typeof Arte.arcSeguro === 'function') {
+                                const colEm = ef.tono === 'alerta' ? '#fb7185' : ef.tono === 'jefe' ? '#fbbf24' : '#2dd4c5';
+                                ctx.strokeStyle = colEm;
+                                ctx.lineWidth = 2.4;
+                                ctx.beginPath();
+                                Arte.arcSeguro(ctx, ef.x, ef.y, 18 + prog * 44);
+                                ctx.stroke();
+                            }
                         } else if (ef.tipo === 'hlb') {
-                            const lbl = ef.ch > 0 ? `¡Curaste! +${ef.xp} XP · +${ef.ch} ✨` : `¡Curaste! +${ef.xp} XP`;
-                            dibujarTextoFlotante(lbl, ef.x, ef.y - prog * 26, '#6ee7b7', '800 12.5px system-ui, sans-serif');
+                            dibujarTextoFlotante(textoPremioFlotante('¡Curaste!', ef.xp, ef.ch), ef.x, ef.y - prog * 26, '#6ee7b7', '800 12.5px system-ui, sans-serif');
                         } else if (ef.tipo === 'esq') {
-                            const lbl = ef.ch > 0 ? `¡Esquive! +${ef.xp} XP · +${ef.ch} ✨` : `¡Esquive! +${ef.xp} XP`;
-                            dibujarTextoFlotante(lbl, ef.x, ef.y - prog * 28, '#7dd3fc', '900 13.5px system-ui, sans-serif');
+                            if (typeof Arte.arcSeguro === 'function') {
+                                ctx.strokeStyle = '#7dd3fc';
+                                ctx.lineWidth = 2.4;
+                                ctx.beginPath();
+                                Arte.arcSeguro(ctx, ef.x, ef.y + 16, 16 + prog * 34);
+                                ctx.stroke();
+                            }
+                            dibujarTextoFlotante(textoPremioFlotante('¡Esquive!', ef.xp, ef.ch), ef.x, ef.y - prog * 28, '#7dd3fc', '900 13.5px system-ui, sans-serif');
                         } else if (ef.tipo === 'sal') {
                             ctx.lineCap = 'round';
                             ctx.strokeStyle = '#2dd4c5';
@@ -3847,12 +5160,15 @@
                             ctx.strokeStyle = '#fef08a';
                             ctx.lineWidth = Math.max(1, 2.2 * alfa);
                             ctx.stroke();
+                            if (typeof Arte.dibujarEstrella === 'function') {
+                                ctx.fillStyle = '#fef08a';
+                                Arte.dibujarEstrella(ctx, (ef.x1 + ef.x2) * 0.5, (ef.y1 + ef.y2) * 0.5, 4, 9 * alfa + 2, 3 * alfa + 0.8, prog * 3);
+                                ctx.fill();
+                            }
                         } else if (ef.tipo === 'saltxt') {
-                            const lbl = ef.ch > 0 ? `¡Buen equipo! +${ef.xp} XP · +${ef.ch} ✨` : `¡Buen equipo! +${ef.xp} XP`;
-                            dibujarTextoFlotante(lbl, ef.x, ef.y - prog * 28, '#99f6e4', '900 13px system-ui, sans-serif');
+                            dibujarTextoFlotante(textoPremioFlotante('¡Buen equipo!', ef.xp, ef.ch), ef.x, ef.y - prog * 28, '#99f6e4', '900 13px system-ui, sans-serif');
                         } else if (ef.tipo === 'dzcooptxt') {
-                            const lbl = ef.ch > 0 ? `¡Destello en equipo! +${ef.xp} XP · +${ef.ch} ✨` : `¡Destello en equipo! +${ef.xp} XP`;
-                            dibujarTextoFlotante(lbl, ef.x, ef.y - prog * 26, '#fef08a', '900 12.5px system-ui, sans-serif');
+                            dibujarTextoFlotante(textoPremioFlotante('¡Destello en equipo!', ef.xp, ef.ch), ef.x, ef.y - prog * 26, '#fef08a', '900 12.5px system-ui, sans-serif');
                         } else if (ef.tipo === 'dztxt') {
                             dibujarTextoFlotante(`¡Destello! +${ef.xp} XP · +${ef.ch} ✨`, ef.x, ef.y - 12 - prog * 28, '#fef08a', '900 13px system-ui, sans-serif');
                         } else if (ef.tipo === 'cb') {
@@ -3866,21 +5182,26 @@
                 ctx.restore();
             }
 
-            // 11. Destello sutil al recibir dano
-            if (danoFlashHasta > ahora) {
+            // 11. Destello doble suave al recibir daño
+            if (danoFlashHasta > ahora && typeof ctx.strokeRect === 'function') {
                 const aFlash = Math.min(0.28, ((danoFlashHasta - ahora) / 260) * 0.28);
                 ctx.save();
                 try {
-                    ctx.strokeStyle = `rgba(251, 113, 133, ${aFlash.toFixed(3)})`;
-                    ctx.lineWidth = 14;
+                    ctx.strokeStyle = `rgba(251, 113, 133, ${(aFlash * 0.55).toFixed(3)})`;
+                    ctx.lineWidth = 22;
                     ctx.strokeRect(0, 0, anchoLogico, altoLogico);
+                    ctx.strokeStyle = `rgba(254, 205, 211, ${aFlash.toFixed(3)})`;
+                    ctx.lineWidth = 6;
+                    ctx.strokeRect(3, 3, Math.max(0, anchoLogico - 6), Math.max(0, altoLogico - 6));
                 } catch { /* ignore */ } finally {
                     ctx.restore();
                 }
             }
 
-            // 12. Flecha de jefe o Destello fuera de pantalla, minimapa y joystick
+            // 12. Flecha de jefe, Destello o compañeros fuera de pantalla, minimapa y joystick
+            let angObjetivoPrincipal = null;
             if (jefe) {
+                angObjetivoPrincipal = Math.atan2(jefe.y - camara.y, jefe.x - camara.x);
                 ctx.save();
                 try {
                     Arte.dibujarIndicadorJefe(ctx, anchoLogico, altoLogico, camara.x, camara.y, jefe.x, jefe.y, jefe.dorado, escalaCamara, hudAbajoPx, t);
@@ -3888,6 +5209,7 @@
                     ctx.restore();
                 }
             } else if (destello) {
+                angObjetivoPrincipal = Math.atan2(destello.y - camara.y, destello.x - camara.x);
                 ctx.save();
                 try {
                     Arte.dibujarIndicadorDestello(ctx, anchoLogico, altoLogico, camara.x, camara.y, destello.x, destello.y, destello.color, escalaCamara, hudAbajoPx, t);
@@ -3895,9 +5217,25 @@
                     ctx.restore();
                 }
             }
+            if (aliadoGuia && (aliadosVisibles === 0 || aliadoGuia.urgente) && typeof Arte.dibujarIndicadorAliados === 'function') {
+                let chocaFlecha = false;
+                if (angObjetivoPrincipal !== null) {
+                    const angAli = Math.atan2(aliadoGuia.y - camara.y, aliadoGuia.x - camara.x);
+                    const diffAng = Math.abs(Math.atan2(Math.sin(angAli - angObjetivoPrincipal), Math.cos(angAli - angObjetivoPrincipal)));
+                    chocaFlecha = diffAng < 0.65;
+                }
+                if (!chocaFlecha) {
+                    ctx.save();
+                    try {
+                        Arte.dibujarIndicadorAliados(ctx, anchoLogico, altoLogico, camara.x, camara.y, aliadoGuia.x, aliadoGuia.y, aliadoGuia.etq, aliadoGuia.col, escalaCamara, hudAbajoPx, t);
+                    } catch { /* ignore */ } finally {
+                        ctx.restore();
+                    }
+                }
+            }
             ctx.save();
             try {
-                Arte.dibujarMinimapa(ctx, anchoLogico, altoLogico, mapaRadio, yo, remotos, monstruos, jefe, enVivoJuego, hudAbajoPx, t, destello, margenDerMinimapa, lejanos);
+                Arte.dibujarMinimapa(ctx, anchoLogico, altoLogico, mapaRadio, yo, remotos, monstruos, jefe, enVivoJuego, hudAbajoPx, t, destello, margenDerMinimapa, lejanos, emotePings.length ? emotePings : null, seguidoPos);
             } catch { /* ignore */ } finally {
                 ctx.restore();
             }

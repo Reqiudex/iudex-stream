@@ -359,7 +359,7 @@ class ControladorIp {
 
     permitirRecuperacion(ip, ahoraMs = Date.now()) {
         const fallo = this.fallosRecup.get(ip);
-        if (fallo && ahoraMs < fallo.bloqueoHasta) {
+        if (fallo && ahoraMs >= fallo.ultimoMs && ahoraMs < fallo.bloqueoHasta) {
             return false;
         }
         return this._consumirPorIpYGlobal(

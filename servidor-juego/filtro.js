@@ -34,7 +34,6 @@ const MAPA_LEET_A = {
 const MAPA_LEET_B = {
     ...MAPA_LEET_A,
     '1': 'l',
-    '0': 'o',
     '6': 'b',
     '9': 'q',
 };
@@ -117,6 +116,10 @@ const TERMINOS_SUPLANTACION_IUDEX = [
     'yt', 'ttv', 'web', 'bo', 'bolivia', 'original', 'true', 'verdadero',
     'unico', 'cuenta', 'canal', 'jefe', 'boss', 'req',
 ];
+
+const REGEX_SUPLANTACION_IUDEX = TERMINOS_SUPLANTACION_IUDEX
+    .filter((t) => t.length >= 3)
+    .map(compilarRaiz);
 
 // Excepciones seguras en espanol que contienen alguna raiz inocentemente.
 // Se reemplazan por espacio (nunca por cadena vacia) antes de comprobar raices.
@@ -201,17 +204,22 @@ function normalizarConMapa(texto, mapa) {
 
     const palabrasSinRep = palabras.map((p) => p.replace(/[^a-z]/g, '').replace(/(.)\1+/g, '$1'));
 
-    // Tambien revisamos palabras quitando solo digitos finales (ej. "hdp123", "cu1o99", "mod99")
+    // También revisamos palabras quitando dígitos al inicio o al final (ej. "hdp123", "cu1o99", "mod99", "99mod", "123culo")
     const palabrasSinColaNum = [];
-    for (const tok of tokensCrudos) {
-        const m = tok.match(/^([a-z0-9]{2,}?[a-z])\d+$/);
-        if (m) {
-            const conv = convertirConMapa(m[1], mapa).replace(/[^a-z]/g, '');
-            if (conv) {
-                palabrasSinColaNum.push(conv);
-                palabrasSinColaNum.push(conv.replace(/(.)\1+/g, '$1'));
-            }
+    const agregarVariante = (sub) => {
+        const conv = convertirConMapa(sub, mapa).replace(/[^a-z]/g, '');
+        if (conv) {
+            palabrasSinColaNum.push(conv);
+            palabrasSinColaNum.push(conv.replace(/(.)\1+/g, '$1'));
         }
+    };
+    for (const tok of tokensCrudos) {
+        const mFin = tok.match(/^([a-z0-9]{2,}?[a-z])\d+$/);
+        if (mFin) agregarVariante(mFin[1]);
+        const mIni = tok.match(/^\d+([a-z][a-z0-9]+)$/);
+        if (mIni) agregarVariante(mIni[1]);
+        const mAmbos = tok.match(/^\d+([a-z][a-z0-9]*?[a-z])\d+$/);
+        if (mAmbos) agregarVariante(mAmbos[1]);
     }
 
     const pegado = convertido.replace(/[^a-z]+/g, '');
@@ -257,21 +265,26 @@ function contieneFragmentoExacto(palabras) {
  * pero permite apodos claramente de fan como "Iudex_Fan" o "TeamIudex".
  */
 function pareceSuplantarIudex(pegado, palabrasSinRep, palabrasSinColaNum) {
-    // Homografo comun: 'l' minuscula parecida a 'I' mayuscula ("ludex" -> "iudex")
+    // Homógrafo común: 'l' minúscula parecida a 'I' mayúscula ("ludex" -> "iudex")
     const conHomografo = pegado.replace(/l/g, 'i');
     const sinRepHomo = conHomografo.replace(/(.)\1+/g, '$1');
     const mencionaIudex = /i+u+d+e+x+/.test(conHomografo) || sinRepHomo.includes('iudex');
     if (!mencionaIudex) return false;
 
-    const restoSinIudex = conHomografo.replace(/i+u+d+e+x+/g, '');
+    // Retirar solo la letra inicial de iudex/ludex y reemplazar por espacio para no comerse
+    // la 'l'/'i' final de palabras pegadas ("realiudexfan", "miniiudex") ni unir prefijo y sufijo.
+    const restoSinIudex = pegado.replace(/[il]u+d+e+x+/g, ' ');
     const tokens = new Set([...palabrasSinRep, ...palabrasSinColaNum]);
 
-    // Si tiene algun termino tipico de suplantacion junto a iudex, rechazar siempre
+    // Si tiene algún término típico de suplantación junto a iudex, rechazar siempre
     for (const malo of TERMINOS_SUPLANTACION_IUDEX) {
         if (tokens.has(malo)) return true;
     }
+    for (const regex of REGEX_SUPLANTACION_IUDEX) {
+        if (regex.test(restoSinIudex)) return true;
+    }
 
-    // Permitir solo si incluye explicitamente un calificador de fan/comunidad
+    // Permitir solo si incluye explícitamente un calificador de fan/comunidad
     for (const okFan of CALIFICADORES_FAN_IUDEX) {
         if (tokens.has(okFan) || restoSinIudex.includes(okFan)) {
             return false;
@@ -340,7 +353,7 @@ function contieneProhibido(texto) {
 function validarApodo(entrada) {
     const limpio = limpiarCaracteresControl(entrada);
     if (limpio.length < MIN_APODO) {
-        return { ok: false, error: `El apodo debe tener al menos ${MIN_APODO} letras.` };
+        return { ok: false, error: `El apodo debe tener al menos ${MIN_APODO} caracteres.` };
     }
     if (limpio.length > MAX_APODO) {
         return { ok: false, error: `El apodo puede tener como máximo ${MAX_APODO} caracteres.` };

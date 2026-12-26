@@ -62,6 +62,7 @@ $horaHoy = $agenda[$hoyIndice]['hora'] ?? '21:00';
                 rel="noopener noreferrer"
                 class="pildora-vivo-mini"
                 id="pildoraVivoHeader"
+                aria-label="En vivo ahora: entrar al directo en TikTok (abre en nueva pestaña)"
                 <?= $enVivo ? '' : 'hidden' ?>
             >
                 <span class="punto-vivo" aria-hidden="true"></span>
@@ -82,7 +83,7 @@ $horaHoy = $agenda[$hoyIndice]['hora'] ?? '21:00';
                 type="button"
                 class="btn-tema"
                 id="themeToggle"
-                aria-label="Cambiar entre tema oscuro y claro"
+                aria-label="Tema claro"
                 aria-pressed="false"
                 title="Cambiar tema (Alt+T)"
             >
@@ -96,7 +97,8 @@ $horaHoy = $agenda[$hoyIndice]['hora'] ?? '21:00';
     </div>
 </header>
 
-<main id="contenido" class="marco contenido-principal">
+<main id="contenido" tabindex="-1" class="marco contenido-principal">
+    <div class="sr-only" id="anunciadorSr" role="status" aria-live="polite" aria-atomic="true"></div>
     <!-- Aviso grande de EN VIVO: aparece y desaparece solo según api/studio.php -->
     <section
         class="banner-vivo"
@@ -129,7 +131,7 @@ $horaHoy = $agenda[$hoyIndice]['hora'] ?? '21:00';
                 class="btn-entrar-directo"
             >
                 <svg class="ic" aria-hidden="true"><use href="#ic-tiktok"/></svg>
-                <span>Entrar al directo</span>
+                <span>Entrar al directo<span class="sr-only"> (abre en nueva pestaña)</span></span>
                 <svg class="ic ic-peq" aria-hidden="true"><use href="#ic-externo"/></svg>
             </a>
             <button
@@ -146,13 +148,41 @@ $horaHoy = $agenda[$hoyIndice]['hora'] ?? '21:00';
 
     <!-- Portada: identidad + cabina de directo + redes oficiales -->
     <section id="inicio" class="seccion hero-tarjeta" aria-labelledby="titulo-principal">
-        <div class="hero-adorno" aria-hidden="true">
-            <svg viewBox="0 0 420 220" fill="none">
-                <path d="M40 36h6v6h-6zm6-6h6v6h-6zm0 12h6v6h-6zm6-6h6v6h-6z" fill="var(--acento)" opacity="0.45"/>
-                <path d="M352 46h5v5h-5zm5-5h5v5h-5zm0 10h5v5h-5zm5-5h5v5h-5z" fill="var(--turquesa)" opacity="0.5"/>
-                <circle cx="290" cy="30" r="2.5" fill="var(--dorado)" opacity="0.55"/>
-                <path d="M170 0L420 142" stroke="var(--turquesa)" stroke-width="1" stroke-dasharray="4 7" opacity="0.22"/>
-                <path d="M230 0L420 108" stroke="var(--acento)" stroke-width="1" opacity="0.2"/>
+        <!-- Portada ilustrada del canal (SVG puro, sin peticiones extra) -->
+        <div class="hero-portada" aria-hidden="true">
+            <svg class="hero-portada-svg" viewBox="0 0 1120 120" preserveAspectRatio="xMidYMax slice" fill="none">
+                <defs>
+                    <radialGradient id="gradPortadaSol" cx="50%" cy="32%" r="46%">
+                        <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.3"/>
+                        <stop offset="52%" stop-color="#32dfd0" stop-opacity="0.14"/>
+                        <stop offset="100%" stop-color="#0b1224" stop-opacity="0"/>
+                    </radialGradient>
+                    <linearGradient id="gradPortadaLinea" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stop-color="#ff8b26" stop-opacity="0.16"/>
+                        <stop offset="28%" stop-color="#ff8b26" stop-opacity="0.88"/>
+                        <stop offset="56%" stop-color="#fbbf24" stop-opacity="0.72"/>
+                        <stop offset="80%" stop-color="#32dfd0" stop-opacity="0.92"/>
+                        <stop offset="100%" stop-color="#32dfd0" stop-opacity="0.16"/>
+                    </linearGradient>
+                    <linearGradient id="gradPortadaPico" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#32dfd0" stop-opacity="0.28"/>
+                        <stop offset="100%" stop-color="#0b1224" stop-opacity="0.06"/>
+                    </linearGradient>
+                </defs>
+                <ellipse cx="560" cy="48" rx="220" ry="56" fill="url(#gradPortadaSol)"/>
+                <path d="M192 28L316 24L406 24L480 36L616 20L690 26L784 32L854 26L948 22" stroke="url(#gradPortadaLinea)" stroke-width="1" stroke-dasharray="3 6" opacity="0.46"/>
+                <path d="M0 98L128 52L232 82L368 38L492 78L624 34L766 76L912 40L1038 74L1120 56V120H0Z" fill="#070d1c" fill-opacity="0.54"/>
+                <path d="M0 108L164 68L290 96L438 56L560 88L702 52L844 92L984 58L1120 86V120H0Z" fill="url(#gradPortadaPico)"/>
+                <path d="M0 108L164 68L290 96L438 56L560 88L702 52L844 92L984 58L1120 86" stroke="url(#gradPortadaLinea)" stroke-width="1.7"/>
+                <path d="M402 22h4v4h-4zm4-4h4v4h-4zm0 8h4v4h-4zm4-4h4v4h-4z" fill="#ff9c3b" opacity="0.92"/>
+                <path d="M686 24h4v4h-4zm4-4h4v4h-4zm0 8h4v4h-4zm4-4h4v4h-4z" fill="#32dfd0" opacity="0.95"/>
+                <path d="M188 26h4v4h-4zm4-4h4v4h-4zm0 8h4v4h-4zm4-4h4v4h-4z" fill="#32dfd0" opacity="0.72"/>
+                <path d="M944 20h4v4h-4zm4-4h4v4h-4zm0 8h4v4h-4zm4-4h4v4h-4z" fill="#fbbf24" opacity="0.86"/>
+                <rect x="478" y="34" width="4" height="4" fill="#ff4d94" opacity="0.86"/>
+                <rect x="614" y="18" width="4" height="4" fill="#fbbf24" opacity="0.82"/>
+                <rect x="782" y="30" width="4" height="4" fill="#ff4d94" opacity="0.78"/>
+                <circle cx="316" cy="24" r="2" fill="#fbbf24" opacity="0.72"/>
+                <circle cx="854" cy="26" r="2.2" fill="#32dfd0" opacity="0.78"/>
             </svg>
         </div>
 
@@ -176,7 +206,7 @@ $horaHoy = $agenda[$hoyIndice]['hora'] ?? '21:00';
                             </span>
                             <span class="chip chip-turquesa">
                                 <svg class="ic ic-mini" aria-hidden="true"><use href="#ic-codigo"/></svg>
-                                <span>Streamer &amp; Dev</span>
+                                <span>Streamer y dev</span>
                             </span>
                             <span class="chip chip-neutro">
                                 <svg class="ic ic-mini" aria-hidden="true"><use href="#ic-servidor"/></svg>
@@ -199,7 +229,7 @@ $horaHoy = $agenda[$hoyIndice]['hora'] ?? '21:00';
                     </a>
                     <a href="https://www.tiktok.com/@reqiudex" target="_blank" rel="noopener noreferrer" class="btn btn-secundario">
                         <svg class="ic" aria-hidden="true"><use href="#ic-tiktok"/></svg>
-                        <span>Perfil TikTok</span>
+                        <span>Perfil TikTok<span class="sr-only"> (abre en nueva pestaña)</span></span>
                     </a>
                 </div>
             </div>
@@ -209,14 +239,14 @@ $horaHoy = $agenda[$hoyIndice]['hora'] ?? '21:00';
                 <div class="cabina-tarjeta">
                     <div class="cabina-top">
                         <span class="cabina-sello">Cabina de directo</span>
-                        <span class="cabina-zona">21:00 BO</span>
+                        <span class="cabina-zona"><span aria-hidden="true">21:00 BO</span><span class="sr-only">21:00, hora de Bolivia</span></span>
                     </div>
 
                     <div class="estado-compacto" id="estadoHero">
                         <span class="estado-punto<?= $enVivo ? ' es-vivo' : '' ?>" id="puntoEstadoHero" aria-hidden="true"></span>
                         <div class="estado-textos">
                             <strong id="textoEstadoHero"><?= $enVivo ? 'En directo ahora en TikTok' : 'Fuera de directo' ?></strong>
-                            <span id="subEstadoHero"><?= $enVivo ? 'Confirmado por Studio · XP ×2 activo' : 'Calculando cuenta atrás…' ?></span>
+                            <span id="subEstadoHero"><?= $enVivo ? 'Confirmado por Studio · XP ×2 activo' : 'Próximo directo: 21:00 (hora de Bolivia)' ?></span>
                         </div>
                     </div>
 
@@ -225,7 +255,7 @@ $horaHoy = $agenda[$hoyIndice]['hora'] ?? '21:00';
                             <span class="cabina-hoy-etiqueta">Hoy en agenda · <span id="heroDiaHoy"><?= e($diaHoy) ?></span></span>
                             <strong id="heroTemaHoy"><?= e($temaHoy) ?></strong>
                         </div>
-                        <a href="#horario" class="cabina-enlace-agenda">
+                        <a href="#horario" class="cabina-enlace-agenda" aria-label="Ver horario semanal (directos a las <?= e($horaHoy) ?>)">
                             <span><?= e($horaHoy) ?></span>
                             <svg class="ic ic-peq" aria-hidden="true"><use href="#ic-flecha-der"/></svg>
                         </a>
@@ -240,7 +270,7 @@ $horaHoy = $agenda[$hoyIndice]['hora'] ?? '21:00';
                 </div>
 
                 <!-- Enlace a CERICE 360 (fondo blanco propio en tema claro y oscuro) -->
-                <a class="cerice-link" href="https://cerice360.com" target="_blank" rel="noopener noreferrer" aria-label="Visitar cerice360.com">
+                <a class="cerice-link" href="https://cerice360.com" target="_blank" rel="noopener noreferrer" aria-label="Visitar cerice360.com (abre en nueva pestaña)">
                     <img src="images/cerice360-horizontal.svg" alt="CERICE 360" width="104" height="36" decoding="async">
                     <span>Visitar <b>cerice360.com</b> &rarr;</span>
                 </a>
@@ -248,9 +278,9 @@ $horaHoy = $agenda[$hoyIndice]['hora'] ?? '21:00';
         </div>
 
         <!-- Redes y plataformas -->
-        <div class="redes-bloque" aria-label="Redes oficiales de Iudex">
+        <div class="redes-bloque" role="region" aria-labelledby="titulo-redes">
             <div class="redes-cabecera">
-                <h2 class="subtitulo-bloque">Mis redes y espacios</h2>
+                <h2 id="titulo-redes" class="subtitulo-bloque">Mis redes y espacios</h2>
                 <span class="redes-nota">Todas las cuentas oficiales</span>
             </div>
             <div class="redes-rejilla">
@@ -264,8 +294,8 @@ $horaHoy = $agenda[$hoyIndice]['hora'] ?? '21:00';
                         <svg class="ic"><use href="#<?= e($red['icono']) ?>"/></svg>
                     </span>
                     <span class="red-textos">
-                        <strong><?= e($red['nombre']) ?></strong>
-                        <small><?= e($red['detalle']) ?></small>
+                        <strong><?= e($red['nombre']) ?><span class="sr-only">: </span></strong>
+                        <small><?= e($red['detalle']) ?><?= $red['externo'] ? '<span class="sr-only"> (abre en nueva pestaña)</span>' : '' ?></small>
                     </span>
                     <svg class="ic ic-peq red-flecha" aria-hidden="true"><use href="#<?= $red['externo'] ? 'ic-externo' : 'ic-flecha-der' ?>"/></svg>
                 </a>

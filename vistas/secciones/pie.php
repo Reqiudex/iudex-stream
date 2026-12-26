@@ -26,7 +26,7 @@ $enlaces = enlaces_contacto();
 
             <div class="apoyar-qr-panel">
                 <button type="button" class="apoyar-qr-miniatura" data-abrir-donacion aria-label="Ampliar código QR de donaciones">
-                    <img src="images/QR.jpeg" alt="Vista previa del QR de donaciones" width="96" height="96" loading="lazy" decoding="async">
+                    <img src="images/QR.jpeg" alt="" width="96" height="96" loading="lazy" decoding="async">
                     <span class="qr-lupa" aria-hidden="true">Ampliar</span>
                 </button>
 
@@ -65,41 +65,30 @@ $enlaces = enlaces_contacto();
             </div>
 
             <div class="contacto-rejilla">
+                <?php
+                $gruposContacto = [
+                    ['titulo' => 'Colaboraciones', 'items' => $enlaces['colaboraciones'], 'iconoClase' => ''],
+                    ['titulo' => 'Contacto', 'items' => $enlaces['contacto'], 'iconoClase' => ' contacto-icono-turquesa'],
+                ];
+                foreach ($gruposContacto as $grupo): ?>
                 <div class="contacto-grupo">
-                    <h3>Colaboraciones</h3>
+                    <h3><?= e($grupo['titulo']) ?></h3>
                     <div class="contacto-botones">
-                        <?php foreach ($enlaces['colaboraciones'] as $c): ?>
+                        <?php foreach ($grupo['items'] as $c): ?>
                         <a href="<?= e($c['url']) ?>" class="btn-contacto" target="_blank" rel="noopener noreferrer">
-                            <span class="contacto-icono-medalla" aria-hidden="true">
+                            <span class="contacto-icono-medalla<?= $grupo['iconoClase'] ?>" aria-hidden="true">
                                 <svg class="ic ic-peq"><use href="#<?= e($c['icono']) ?>"/></svg>
                             </span>
                             <span class="contacto-texto">
-                                <strong><?= e($c['etiqueta']) ?></strong>
-                                <small><?= e($c['desc']) ?></small>
+                                <strong><?= e($c['etiqueta']) ?><span class="sr-only">: </span></strong>
+                                <small><?= e($c['desc']) ?><span class="sr-only"> (abre en nueva pestaña)</span></small>
                             </span>
                             <svg class="ic ic-peq ic-flecha" aria-hidden="true"><use href="#ic-externo"/></svg>
                         </a>
                         <?php endforeach; ?>
                     </div>
                 </div>
-
-                <div class="contacto-grupo">
-                    <h3>Contacto</h3>
-                    <div class="contacto-botones">
-                        <?php foreach ($enlaces['contacto'] as $c): ?>
-                        <a href="<?= e($c['url']) ?>" class="btn-contacto" target="_blank" rel="noopener noreferrer">
-                            <span class="contacto-icono-medalla contacto-icono-turquesa" aria-hidden="true">
-                                <svg class="ic ic-peq"><use href="#<?= e($c['icono']) ?>"/></svg>
-                            </span>
-                            <span class="contacto-texto">
-                                <strong><?= e($c['etiqueta']) ?></strong>
-                                <small><?= e($c['desc']) ?></small>
-                            </span>
-                            <svg class="ic ic-peq ic-flecha" aria-hidden="true"><use href="#ic-externo"/></svg>
-                        </a>
-                        <?php endforeach; ?>
-                    </div>
-                </div>
+                <?php endforeach; ?>
             </div>
         </section>
     </div>
@@ -144,7 +133,7 @@ $enlaces = enlaces_contacto();
 </footer>
 
 <!-- Modal accesible de Donación QR -->
-<div class="modal-donacion" id="donationModal" role="dialog" aria-modal="true" aria-labelledby="tituloDonar" hidden>
+<div class="modal-donacion" id="donationModal" role="dialog" aria-modal="true" aria-labelledby="tituloDonar" aria-describedby="notaDonacionQr" hidden>
     <div class="modal-donacion-caja">
         <button type="button" class="modal-cerrar" id="btnCerrarDonacion" aria-label="Cerrar ventana de donación">
             <svg class="ic" aria-hidden="true"><use href="#ic-cerrar"/></svg>
@@ -153,9 +142,9 @@ $enlaces = enlaces_contacto();
         <h2 id="tituloDonar">Donaciones por QR</h2>
         <p class="modal-donacion-sub">¡Gracias por apoyar el contenido y la comunidad!</p>
         <div class="qr-marco">
-            <img src="images/QR.jpeg" alt="QR de Donaciones" width="280" height="280" class="qr-imagen" loading="lazy" decoding="async">
+            <img src="images/QR.jpeg" alt="Código QR de donaciones voluntarias para Iudex en Bolivia" width="280" height="280" class="qr-imagen" loading="lazy" decoding="async">
         </div>
-        <p class="modal-donacion-nota">Escanea este código QR desde tu app bancaria.</p>
+        <p class="modal-donacion-nota" id="notaDonacionQr">Escanea este código QR desde la aplicación de tu banco.</p>
     </div>
 </div>
 

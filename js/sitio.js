@@ -18,6 +18,38 @@
 
     let enVivo = document.body.dataset.enVivo === '1';
 
+    // --- Toast y anunciador accesible para lectores de pantalla ---
+    const toastEl = document.getElementById('toastAviso');
+    const anunciadorSr = document.getElementById('anunciadorSr');
+    let toastTimer = null;
+    let anunciadorTimer = null;
+    let anunciadorSeq = 0;
+
+    function anunciarSr(mensaje) {
+        if (!anunciadorSr || !mensaje) return;
+        const miSeq = ++anunciadorSeq;
+        anunciadorSr.textContent = '';
+        if (anunciadorTimer) clearTimeout(anunciadorTimer);
+        anunciadorTimer = setTimeout(() => {
+            if (miSeq !== anunciadorSeq) return;
+            anunciadorTimer = null;
+            anunciadorSr.textContent = mensaje;
+        }, 30);
+    }
+
+    function mostrarToast(mensaje) {
+        if (!mensaje) return;
+        anunciarSr(mensaje);
+        if (!toastEl) return;
+        toastEl.textContent = mensaje;
+        toastEl.hidden = false;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+            toastTimer = null;
+            toastEl.hidden = true;
+        }, 2800);
+    }
+
     // --- Tema claro / oscuro ---
     const raiz = document.documentElement;
     const btnTema = document.getElementById('themeToggle');
@@ -31,7 +63,8 @@
         }
         if (btnTema) {
             btnTema.setAttribute('aria-pressed', String(esClaro));
-            btnTema.setAttribute('aria-label', esClaro ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro');
+            btnTema.setAttribute('aria-label', 'Tema claro');
+            btnTema.setAttribute('title', esClaro ? 'Cambiar a tema oscuro (Alt+T)' : 'Cambiar a tema claro (Alt+T)');
         }
         if (guardar) {
             try {
@@ -39,6 +72,7 @@
             } catch {
                 // Navegador sin almacenamiento disponible.
             }
+            anunciarSr(esClaro ? 'Tema claro activado.' : 'Tema oscuro activado.');
         }
     }
 
@@ -48,21 +82,6 @@
             const actual = raiz.getAttribute('data-theme');
             aplicarTema(actual === 'light' ? 'dark' : 'light', true);
         });
-    }
-
-    // --- Toast accesible ---
-    const toastEl = document.getElementById('toastAviso');
-    let toastTimer = null;
-
-    function mostrarToast(mensaje) {
-        if (!toastEl || !mensaje) return;
-        toastEl.textContent = mensaje;
-        toastEl.hidden = false;
-        if (toastTimer) clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => {
-            toastTimer = null;
-            toastEl.hidden = true;
-        }, 2800);
     }
 
     // --- Compartir pagina y directo (Web Share API con copia compatible con iOS/TikTok WebView) ---
@@ -107,6 +126,8 @@
     }
 
     window.iudexCopiarTexto = copiarTexto;
+    window.iudexMostrarToast = mostrarToast;
+    window.iudexAnunciarSr = anunciarSr;
 
     function obtenerTemaActual() {
         const el = document.getElementById('temaEnVivo') || document.getElementById('heroTemaHoy');
@@ -126,7 +147,7 @@
             const carga = esDirecto
                 ? {
                     title: '¡Iudex está EN VIVO en TikTok!',
-                    text: `Iudex está en directo ahora (${obtenerTemaActual()}). ¡Únete al stream!`,
+                    text: `Iudex está en directo ahora (${obtenerTemaActual()}). ¡Únete al directo!`,
                     url: URL_DIRECTO,
                 }
                 : {
@@ -226,6 +247,8 @@
         filas.forEach((fila, i) => {
             const esHoy = i === indiceHoy;
             fila.classList.toggle('hoy', esHoy);
+            if (esHoy && typeof fila.setAttribute === 'function') fila.setAttribute('aria-current', 'true');
+            else if (!esHoy && typeof fila.removeAttribute === 'function') fila.removeAttribute('aria-current');
             if (esHoy) {
                 const nombreTema = fila.querySelector('.tema-nombre');
                 const nombreDia = fila.querySelector('.dia-celda > span:first-child');
@@ -323,6 +346,7 @@
             enVivo = nuevoEstado;
             pintarEstadoLive();
             actualizarReloj();
+            if (enVivo) anunciarSr('Iudex está en directo ahora en TikTok.');
         }
         pintarEstadoStudio(conectado);
     });
@@ -341,10 +365,11 @@
         pedirCalculoScroll();
     });
 
-    // --- Modal accesible de Donaciones (con foco atrapado) ---
+    // --- Modal accesible de Donaciones (con foco atrapado y fondo aislado) ---
     const modal = document.getElementById('donationModal');
     const btnCerrarDonacion = document.getElementById('btnCerrarDonacion');
     let focoAnterior = null;
+    const estadoFondoModal = new Map();
 
     function enfocablesEnModal() {
         if (!modal) return [];
@@ -357,11 +382,39 @@
         if (document.body && document.body.classList) document.body.classList.toggle('modal-abierto', abierto);
     }
 
+    function aislarFondoModal(aislar) {
+        if (!document || typeof document.querySelectorAll !== 'function') return;
+        if (aislar) {
+            if (estadoFondoModal.size > 0) return;
+            const fondo = document.querySelectorAll('header.barra-superior, main#contenido, footer.pie-sitio, nav#barraInferior, #btnVolverArriba, #btnSorpresa');
+            fondo.forEach((el) => {
+                if (!el) return;
+                estadoFondoModal.set(el, {
+                    ariaHidden: typeof el.getAttribute === 'function' ? el.getAttribute('aria-hidden') : null,
+                    inert: Boolean(el.inert),
+                });
+                if (typeof el.setAttribute === 'function') el.setAttribute('aria-hidden', 'true');
+                try { el.inert = true; } catch { /* ignore */ }
+            });
+            return;
+        }
+        estadoFondoModal.forEach((prev, el) => {
+            if (prev.ariaHidden === null || prev.ariaHidden === undefined) {
+                if (typeof el.removeAttribute === 'function') el.removeAttribute('aria-hidden');
+            } else if (typeof el.setAttribute === 'function') {
+                el.setAttribute('aria-hidden', prev.ariaHidden);
+            }
+            try { el.inert = prev.inert; } catch { /* ignore */ }
+        });
+        estadoFondoModal.clear();
+    }
+
     function abrirDonacion(origen) {
         if (!modal) return;
         focoAnterior = origen || document.activeElement;
         modal.hidden = false;
         fijarScrollModal(true);
+        aislarFondoModal(true);
         if (btnCerrarDonacion) btnCerrarDonacion.focus();
     }
 
@@ -369,6 +422,7 @@
         if (!modal || modal.hidden) return;
         modal.hidden = true;
         fijarScrollModal(false);
+        aislarFondoModal(false);
         const devolver = focoAnterior;
         focoAnterior = null;
         if (devolver && devolver.isConnected !== false && typeof devolver.focus === 'function') {
@@ -393,7 +447,10 @@
             if (items.length) {
                 const primero = items[0];
                 const ultimo = items[items.length - 1];
-                if (e.shiftKey && document.activeElement === primero) {
+                if (!items.includes(document.activeElement)) {
+                    e.preventDefault();
+                    (e.shiftKey ? ultimo : primero).focus();
+                } else if (e.shiftKey && document.activeElement === primero) {
                     e.preventDefault();
                     ultimo.focus();
                 } else if (!e.shiftKey && document.activeElement === ultimo) {
@@ -404,7 +461,11 @@
             return;
         }
         if (e.key === 'Escape') {
-            cerrarDonacion();
+            if (modal && !modal.hidden) {
+                if (typeof e.preventDefault === 'function') e.preventDefault();
+                if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+                cerrarDonacion();
+            }
             return;
         }
         const tag = e.target && e.target.tagName;
@@ -555,6 +616,14 @@
             top: 0,
             behavior: prefiereMenosMovimiento() ? 'auto' : 'smooth',
         });
+        const principal = document.getElementById('contenido');
+        if (principal && typeof principal.focus === 'function') {
+            try {
+                principal.focus({ preventScroll: true });
+            } catch {
+                principal.focus();
+            }
+        }
     }
 
     if (btnVolverArriba) {

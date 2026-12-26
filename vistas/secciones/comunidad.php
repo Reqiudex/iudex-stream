@@ -17,7 +17,7 @@ declare(strict_types=1);
             </div>
             <span class="chip chip-neutro chip-sync" id="studioSyncChip">
                 <span class="sync-punto" aria-hidden="true"></span>
-                <span id="studioSyncTexto">Esperando directo</span>
+                <span id="studioSyncTexto">Listo para el próximo directo</span>
             </span>
         </div>
         <p class="seccion-desc">Rankings de apoyo y efectos de regalos sincronizados automáticamente desde Iudex Studio.</p>
@@ -29,9 +29,11 @@ declare(strict_types=1);
             <div class="comunidad-vitrina">
                 <div class="comunidad-ilustracion" aria-hidden="true">
                     <svg viewBox="0 0 260 120" fill="none">
-                        <!-- Constelación y chispas -->
+                        <!-- Constelación, halo y chispas -->
+                        <circle cx="130" cy="48" r="34" fill="var(--acento-suave)" opacity="0.75"/>
                         <circle cx="40" cy="24" r="2.2" fill="var(--acento)" opacity="0.65"/>
                         <circle cx="218" cy="28" r="2.4" fill="var(--turquesa)" opacity="0.7"/>
+                        <path d="M40 24L126 20L218 28" stroke="var(--borde-fuerte)" stroke-width="1" stroke-dasharray="3 5" opacity="0.65"/>
                         <path d="M126 12l2.2 5.8L134 20l-5.8 2.2L126 28l-2.2-5.8L118 20l5.8-2.2L126 12z" fill="var(--dorado)"/>
                         <!-- Podio estilizado 2 - 1 - 3 -->
                         <rect x="44" y="64" width="52" height="44" rx="10" fill="var(--superficie)" stroke="var(--borde)" stroke-width="1.6"/>
@@ -48,7 +50,7 @@ declare(strict_types=1);
 
                 <div class="comunidad-vitrina-texto">
                     <h3>El podio se enciende en cada directo</h3>
-                    <p>En cuanto arranca el stream, Iudex Studio actualiza aquí el Top de likes, los mayores regalos y qué efecto dispara cada uno en pantalla.</p>
+                    <p>En cuanto arranca el directo, Iudex Studio actualiza aquí quiénes dan más likes, los mayores regalos y qué efecto activa cada uno en pantalla.</p>
                     <div class="comunidad-pildoras">
                         <span class="chip chip-acento">Top Likes</span>
                         <span class="chip chip-turquesa">Top Regalos</span>
@@ -68,8 +70,8 @@ declare(strict_types=1);
                         <svg class="ic"><use href="#ic-discord"/></svg>
                     </span>
                     <span class="canal-info">
-                        <strong>Servidor de Discord</strong>
-                        <small>Anuncios de directo, fanarts, roles y charla con la comunidad.</small>
+                        <strong>Servidor de Discord<span class="sr-only">: </span></strong>
+                        <small>Anuncios de directo, fanarts, roles y charla con la comunidad.<span class="sr-only"> (abre en nueva pestaña)</span></small>
                     </span>
                     <svg class="ic ic-peq canal-flecha" aria-hidden="true"><use href="#ic-externo"/></svg>
                 </a>
@@ -79,8 +81,8 @@ declare(strict_types=1);
                         <svg class="ic"><use href="#ic-whatsapp"/></svg>
                     </span>
                     <span class="canal-info">
-                        <strong>Grupo de WhatsApp</strong>
-                        <small>Avisos al instante cuando empieza el vivo y saludos del grupo.</small>
+                        <strong>Grupo de WhatsApp<span class="sr-only">: </span></strong>
+                        <small>Avisos al instante cuando empieza el directo y saludos del grupo.<span class="sr-only"> (abre en nueva pestaña)</span></small>
                     </span>
                     <svg class="ic ic-peq canal-flecha" aria-hidden="true"><use href="#ic-externo"/></svg>
                 </a>
@@ -90,7 +92,7 @@ declare(strict_types=1);
                         <svg class="ic"><use href="#ic-mando"/></svg>
                     </span>
                     <span class="canal-info">
-                        <strong>Arena Valle Chispa</strong>
+                        <strong>Arena Valle Chispa<span class="sr-only">: </span></strong>
                         <small>Juega ahora en cooperativo y sube tu apodo al ranking semanal.</small>
                     </span>
                     <svg class="ic ic-peq canal-flecha" aria-hidden="true"><use href="#ic-flecha-der"/></svg>

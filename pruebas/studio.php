@@ -58,9 +58,15 @@ avisar_directo(true, $fin + PAUSA_AVISO_S - 1, $enviar);
 revisar(count($enviados) === 2, 'un corte corto es el mismo directo');
 revisar(avisar_directo(true, $fin + 86400, $enviar) && count($enviados) === 3, 'al día siguiente avisa otra vez');
 
-// Resistencia ante datos corruptos y subcarpeta nueva en Studio / avisos.
+// Resistencia ante datos corruptos, desfase de reloj y subcarpeta nueva en Studio / avisos.
 file_put_contents("$datos/aviso.json", '{corrupto');
 revisar(avisar_directo(true, $fin + 172800, $enviar) && count($enviados) === 4, 'aviso.json corrupto no rompe los avisos a Discord');
+file_put_contents("$datos/aviso.json", json_encode(['visto' => 0, 'intento' => $fin + 260000]));
+revisar(avisar_directo(true, $fin + 259200, $enviar) && count($enviados) === 5, 'un retroceso de reloj no bloquea los reintentos de aviso a Discord');
+file_put_contents("$datos/aviso.json", json_encode(['visto' => $fin + 400000, 'intento' => 0]));
+revisar(avisar_directo(true, $fin + 345600, $enviar) && count($enviados) === 6, 'un visto muy en el futuro no silencia el aviso a Discord');
+file_put_contents("$datos/aviso.json", json_encode(['visto' => $fin + 345630, 'intento' => $fin + 345600]));
+revisar(!avisar_directo(true, $fin + 345600, $enviar) && count($enviados) === 6, 'un pequeño desfase de reloj no duplica el aviso en pleno directo');
 putenv('DISCORD_WEBHOOK');
 
 $fotoMala = limpiar_foto([
@@ -80,13 +86,30 @@ revisar(
 file_put_contents("$datos/studio.json", '{"recibido":0,"en_vivo":true,"ranking":"roto","regalos":"roto"}');
 $roto = estado_publico(100);
 revisar(!$roto['conectado'] && !$roto['en_vivo'] && $roto['ranking'] === null && $roto['regalos'] === [], 'estado_publico resiste studio.json corrupto');
+file_put_contents("$datos/studio.json", '{"recibido":5000,"en_vivo":true,"ranking":null,"regalos":[]}');
+$futuro = estado_publico(1000);
+revisar(!$futuro['conectado'] && !$futuro['en_vivo'], 'estado_publico no deja EN VIVO pegado con recibido muy en el futuro');
+$desfase = estado_publico(4970);
+revisar($desfase['conectado'] && $desfase['en_vivo'], 'estado_publico tolera un desfase menor de reloj de hasta 60 s');
+file_put_contents("$datos/studio.json", '{"recibido":1e30,"en_vivo":true,"ranking":null,"regalos":[]}');
+$desborde = estado_publico(1000);
+revisar(!$desborde['conectado'] && !$desborde['en_vivo'], 'estado_publico ignora recibido flotante fuera de rango');
 
-$subdatos = "$datos/subcarpeta";
+$subdatos = "$datos/subcarpeta/anidada";
 putenv("IUDEX_DATOS=$subdatos");
+revisar(asegurar_carpeta($subdatos) && asegurar_carpeta($subdatos), 'asegurar_carpeta crea carpetas anidadas y tolera las existentes');
+rmdir($subdatos);
+rmdir("$datos/subcarpeta");
 revisar(guardar_foto(limpiar_foto(['version' => 1, 'en_vivo' => true]), 2000), 'guardar_foto crea la carpeta si falta');
 revisar(glob("$subdatos/*.tmp") === [], 'guardar_foto no deja temporales huérfanos');
 array_map('unlink', glob("$subdatos/*") ?: []);
 rmdir($subdatos);
+putenv('DISCORD_WEBHOOK=https://discord.com/api/webhooks/123/abc-DEF_9');
+revisar(avisar_directo(true, $fin + 432000, $enviar) && is_file("$subdatos/aviso.json"), 'avisar_directo crea la carpeta si falta y sincroniza aviso.json');
+putenv('DISCORD_WEBHOOK');
+array_map('unlink', glob("$subdatos/*") ?: []);
+rmdir($subdatos);
+rmdir("$datos/subcarpeta");
 putenv("IUDEX_DATOS=$datos");
 
 // El servidor de verdad.
@@ -191,10 +214,6 @@ revisar(
     'la página carga los scripts de Valle Chispa con defer y en orden sin bloquear la interacción'
 );
 revisar(
-    str_contains($html, '¿Qué tal?') && str_contains($html, 'código puro') && str_contains($html, 'servidor web en casa'),
-    'la presentación conserva español con tildes'
-);
-revisar(
     str_contains($html, 'images/QR.jpeg')
     && str_contains($html, 'https://wa.me/59178194737')
     && str_contains($html, 'https://cerice360.com')
@@ -203,6 +222,15 @@ revisar(
     && str_contains($html, 'https://chat.whatsapp.com/CnbgpXwskoTD0s612dJrvs')
     && !str_contains($html, 'fonts.googleapis'),
     'conserva QR, enlaces oficiales y sin servicios externos'
+);
+revisar(
+    preg_match('/<div class="contacto-rejilla">(.*?)<\/div>\s*<\/section>/s', $html, $mContacto) === 1
+    && str_contains($mContacto[1], '<h3>Colaboraciones</h3>')
+    && str_contains($mContacto[1], '<h3>Contacto</h3>')
+    && substr_count($mContacto[1], 'class="btn-contacto"') === 4
+    && substr_count($mContacto[1], 'https://wa.me/59178194737') === 4
+    && substr_count($mContacto[1], 'contacto-icono-turquesa') === 2,
+    'renderiza ambos grupos de contacto con sus 4 enlaces y estilos diferenciados'
 );
 revisar(
     substr_count($html, 'class="separador-seccion"') === 3
@@ -221,6 +249,94 @@ revisar(
     && !str_contains($mCabLive[1], 'href="#juego"')
     && str_contains($mCabLive[1], 'href="#comunidad"'),
     'evita botón duplicado en la cabina de directo'
+);
+revisar(
+    str_contains($html, '¿Qué tal? Soy Iudex, con i latina, por si no sabían, esta es mi web y mi espacio seguro; aquí pueden ver mis otras redes y cuánto falta para el próximo directo. Mmm, pues, aparte de streamer porque me dio la gana, soy estudiante de ingeniería y hago mis propios programas, por ejemplo esta página hecha con código puro y mi propio servidor web en casa.'),
+    'conserva intactas las palabras de la presentación'
+);
+revisar(
+    str_contains($html, '<main id="contenido" tabindex="-1"')
+    && str_contains($html, 'id="anunciadorSr" role="status" aria-live="polite" aria-atomic="true"')
+    && str_contains($html, '<caption class="sr-only">Agenda semanal de directos de Iudex')
+    && str_contains($html, 'aria-current="true"')
+    && str_contains($html, 'id="juegoTutorial" role="dialog" aria-modal="true" aria-labelledby="tituloTutorial"')
+    && str_contains($html, 'id="tab-btn-mejoras" data-tab="mejoras" aria-controls="tab-mejoras" aria-selected="true" tabindex="0"')
+    && str_contains($html, 'id="tab-cuenta" role="tabpanel" aria-labelledby="tab-btn-cuenta"')
+    && substr_count($html, 'role="progressbar"') === 3
+    && preg_match('/id="tab-cuenta"[^>]*>(.*?)<\/section>/s', $html, $mCuenta) === 1
+    && !str_contains($mCuenta[1], '<h4')
+    && str_contains($mCuenta[1], '<h3>Cambiar apodo</h3>')
+    && str_contains($html, 'aria-describedby="notaDonacionQr"')
+    && !str_contains($html, '>America/La_Paz<'),
+    'cumple accesibilidad semántica, teclado, lectores de pantalla y textos claros en el HTML'
+);
+revisar(
+    str_contains($html, 'class="hero-portada" aria-hidden="true"')
+    && str_contains($html, 'class="hero-portada-svg"')
+    && str_contains($html, 'id="gradPortadaLinea"')
+    && str_contains($html, 'id="gradPortadaPico"')
+    && !str_contains($html, 'hero-adorno')
+    && substr_count($html, 'data-dia="') === 7,
+    'incluye la portada ilustrada del canal y los 7 días etiquetados sin clases obsoletas'
+);
+$posSeccionJuego = strpos($html, '<section id="juego"');
+$posAnclaGames = strpos($html, 'id="games"');
+revisar(
+    $posSeccionJuego !== false
+    && $posAnclaGames !== false
+    && $posAnclaGames > $posSeccionJuego
+    && str_contains($html, 'id="resumenAspectos" hidden')
+    && str_contains($html, 'id="resumenRacha" hidden')
+    && str_contains($html, 'id="rachaCalendario" role="region" aria-label="Recompensas de racha de 7 días" hidden')
+    && str_contains($html, 'id="cofreDiarioCaja" hidden')
+    && str_contains($html, 'id="resumenLogros" hidden')
+    && str_contains($html, 'id="miPuestoNota" hidden')
+    && substr_count($html, 'class="vacio-juego"') === 5,
+    'muestra estados vacíos claros antes de entrar a Valle Chispa y ubica el ancla #games sin doble hueco'
+);
+
+preg_match_all('/<a\b[^>]*target="_blank"[^>]*>.*?<\/a>/s', $html, $enlacesExternos);
+$externosSinAviso = array_filter($enlacesExternos[0], fn ($a) => !str_contains($a, 'abre en nueva pestaña'));
+revisar(
+    count($enlacesExternos[0]) >= 15
+    && $externosSinAviso === []
+    && str_contains($html, '<span class="insignia-hoy"><span class="sr-only">, </span>Hoy</span>')
+    && str_contains($html, '<span class="tema-hora"><span class="sr-only">, a las </span>')
+    && str_contains($html, '<span class="sr-only">21:00, hora de Bolivia</span>')
+    && str_contains($html, 'id="hudPistaInicio" role="status" aria-live="polite"')
+    && str_contains($html, 'id="cdImpulso" aria-hidden="true"')
+    && str_contains($html, 'id="cdNova" aria-hidden="true"')
+    && str_contains($html, 'id="ayudaCodigoPanel"')
+    && str_contains($html, 'aria-describedby="ayudaCodigoPanel"')
+    && str_contains($html, 'Pasar progreso desde otro dispositivo')
+    && str_contains($html, '¿Ya jugabas en otro dispositivo? Usa tu código')
+    && str_contains($html, 'vence al jefe gigante en equipo')
+    && !str_contains($html, 'otro equipo'),
+    'anuncia enlaces externos, separa lecturas de tabla/hora y aclara textos de Valle Chispa'
+);
+
+preg_match_all('/\bid="([^"]+)"/', $html, $idsHtml);
+revisar(
+    str_contains($html, 'id="gradPortadaSol"')
+    && str_contains($html, '<span class="reloj-titulo">')
+    && str_contains($html, '<span class="reloj-gmt">GMT-4</span>')
+    && count($idsHtml[1]) === count(array_unique($idsHtml[1])),
+    'refina portada, cabecera de reloj GMT-4 e IDs únicos'
+);
+revisar(
+    preg_match('/class="juego-tabs"[^>]*>(.*?)<\/div>/s', $html, $mJuegoTabs) === 1
+    && str_contains($mJuegoTabs[1], 'href="#ic-chispa"')
+    && str_contains($mJuegoTabs[1], 'href="#ic-paleta"')
+    && str_contains($mJuegoTabs[1], 'href="#ic-calendario"')
+    && str_contains($mJuegoTabs[1], 'href="#ic-trofeo"')
+    && str_contains($mJuegoTabs[1], 'href="#ic-medalla"')
+    && str_contains($mJuegoTabs[1], 'href="#ic-llave"')
+    && substr_count($mJuegoTabs[1], 'role="tab"') === 6
+    && str_contains($html, 'id="juegoSalaResumen" hidden')
+    && str_contains($html, 'cura y reanima aliados caídos')
+    && preg_match('/id="inputCodigoInicial"[^>]*maxlength="32"/s', $html) === 1
+    && preg_match('/id="inputCodigoPanel"[^>]*maxlength="32"/s', $html) === 1,
+    'añade iconos del sprite local, resumen de sala y códigos de recuperación sin recorte'
 );
 
 foreach ([$con, $sin] as $p) {

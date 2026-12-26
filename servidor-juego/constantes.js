@@ -111,14 +111,19 @@ const NIVEL_ESTILO = 5;
 const COSTO_CAMBIO_ESTILO = 40;
 const COOLDOWN_CAMBIO_ESTILO_MS = 15000;
 
-// Recompensas de sinergia cooperativa, esquive perfecto y cristal vital
+// Recompensas de sinergia cooperativa, esquive perfecto, rescate y cristal vital
 const CURACION_ALIADO_XP = 8;
 const CURACION_ALIADO_CHISPAS = 2;
+const RESCATE_XP = 14;
+const RESCATE_CHISPAS = 4;
+const RESCATE_HP_FRAC = 0.55;
+const COOLDOWN_RESCATE_MS = 20000;
+const COOLDOWN_RESCATADO_MS = 25000;
 const ESQUIVE_XP = 8;
 const ESQUIVE_CHISPAS = 2;
 const ESQUIVE_REDUCCION_CD_MS = 1200;
 const RADIO_SALUDO_EQUIPO = 280;
-const VENTANA_SALUDO_EQUIPO_MS = 4500;
+const VENTANA_SALUDO_EQUIPO_MS = 6000;
 const COOLDOWN_SALUDO_EQUIPO_MS = 25000;
 const SALUDO_EQUIPO_XP = 6;
 const SALUDO_EQUIPO_CHISPAS = 2;
@@ -128,6 +133,21 @@ const CRISTAL_VITAL_CURA_ALIADO = 12;
 const CRISTAL_VITAL_RADIO_ALIADO = 150;
 const DESTELLO_COOP_XP = 5;
 const DESTELLO_COOP_CHISPAS = 2;
+
+// Metas en equipo compartidas por toda la sala (rotan solas, con anti-multiboxing y anti-leeching)
+const META_EQUIPO_PRIMER_APARICION_MS = 12000;
+const META_EQUIPO_PAUSA_MS = 18000;
+const META_EQUIPO_DURACION_MS = 120000;
+const META_EQUIPO_COOLDOWN_PREMIO_MS = 20000;
+const META_EQUIPO_XP = 40;
+const META_EQUIPO_CHISPAS = 18;
+const META_EQUIPO_CURA = 18;
+const METAS_EQUIPO = [
+    { id: 'cristales', idx: 0, titulo: 'Cosecha en equipo', desc: 'Recojan cristales entre todos', base: 14, porJugador: 6, max: 48, minAporte: 2 },
+    { id: 'monstruos', idx: 1, titulo: 'Defensa del valle', desc: 'Derroten monstruos en equipo', base: 6, porJugador: 3, max: 24, minAporte: 1 },
+    { id: 'habilidades', idx: 2, titulo: 'Tormenta chispa', desc: 'Usen Impulso u Onda entre todos', base: 6, porJugador: 3, max: 24, minAporte: 1 },
+    { id: 'cooperar', idx: 3, titulo: 'Espíritu unido', desc: 'Curen aliados, saluden o luchen juntos', base: 3, porJugador: 2, max: 14, minAporte: 1, soloConEquipo: true },
+];
 
 const ESTILOS = {
     cazador: {
@@ -143,7 +163,7 @@ const ESTILOS = {
         id: 'guardian',
         nombre: 'Guardián del Valle',
         rol: 'Soporte',
-        desc: '+35 de vida máx. · -15% daño recibido · Onda cura +50% más y recarga 10% más rápido',
+        desc: '+35 de vida máxima · -15% daño recibido · Onda cura 50% más y recarga 10% más rápido',
         color: '#34d399',
         hpExtra: 35,
         reduccionDanio: 0.15,
@@ -155,7 +175,7 @@ const ESTILOS = {
         id: 'explorador',
         nombre: 'Explorador Veloz',
         rol: 'Movilidad',
-        desc: '+12% velocidad · -15% espera de Impulso · +28 imán · +15% ✨ en cristales',
+        desc: '+12% velocidad · -15% espera de Impulso · +28 imán · +15% chispas en cristales',
         color: '#38bdf8',
         velMult: 1.12,
         cdImpulsoMult: 0.85,
@@ -180,7 +200,7 @@ const ZONAS = {
         id: 'bosque',
         idx: 1,
         nombre: 'Bosque Brisa',
-        efecto: '+10% velocidad · +20% ✨ en cristales',
+        efecto: '+10% velocidad · +20% chispas en cristales',
         color: '#2dd4c5',
         centro: [-500, -470],
         velMult: 1.10,
@@ -400,7 +420,7 @@ const ASPECTOS = {
         { id: 'cubo', nombre: 'Cubo Píxel', efectoTexto: '+5% de daño en ataques', efecto: { danioMult: 1.05 }, req: { tipo: 'nivel', valor: 4 } },
         { id: 'estrella', nombre: 'Estrellita', efectoTexto: '+6% de XP en cristales y monstruos', efecto: { xpMult: 1.06 }, req: { tipo: 'chispas', valor: 180 } },
         { id: 'gota', nombre: 'Gota de Cuarzo', efectoTexto: '+1.2 vida/s de regeneración', efecto: { regenExtra: 1.2 }, req: { tipo: 'nivel', valor: 7 } },
-        { id: 'fenix', nombre: 'Chispa Fénix', efectoTexto: '+15 vida máx. y +5% ✨ en cristales', efecto: { hpExtra: 15, chispasCristalMult: 1.05 }, req: { tipo: 'nivel', valor: 12 } },
+        { id: 'fenix', nombre: 'Chispa Fénix', efectoTexto: '+15 vida máxima y +5% chispas en cristales', efecto: { hpExtra: 15, chispasCristalMult: 1.05 }, req: { tipo: 'nivel', valor: 12 } },
         { id: 'cometa', nombre: 'Mini Cometa', efectoTexto: '+5% velocidad de movimiento', efecto: { velMult: 1.05 }, req: { tipo: 'chispas', valor: 240 } },
         { id: 'buhito', nombre: 'Buhito Andino', efectoTexto: '-6% espera de habilidades', efecto: { cdMult: 0.94 }, req: { tipo: 'chispas', valor: 280 } },
     ],
@@ -459,6 +479,7 @@ const LOGROS = [
     { id: 'cofre_3', titulo: 'Fiel al Valle', desc: 'Abre 3 Cofres Diarios', campo: 'cofresDiarios', meta: 3, xp: 200, chispas: 100 },
     { id: 'esquive_pro', titulo: 'Reflejos Chispa', desc: 'Logra 10 esquives perfectos con Impulso', campo: 'esquives', meta: 10, xp: 130, chispas: 70 },
     { id: 'saludo_equipo', titulo: 'Alma Social', desc: 'Haz 5 saludos en equipo con emotes', campo: 'saludosEquipo', meta: 5, xp: 100, chispas: 55 },
+    { id: 'meta_equipo', titulo: 'Fuerza Unida', desc: 'Completa 3 Metas en Equipo con la sala', campo: 'metasEquipo', meta: 3, xp: 130, chispas: 70 },
     { id: 'nivel_15', titulo: 'Leyenda del Valle', desc: 'Alcanza el nivel 15', campo: 'nivel', meta: 15, xp: 320, chispas: 160 },
 ];
 
@@ -706,6 +727,15 @@ function catalogoPublico(eventoSemanal = null) {
         costoCambioEstilo: COSTO_CAMBIO_ESTILO,
         zonas: ZONAS_LISTA.map(({ id, idx, nombre, efecto, color }) => ({ id, idx, nombre, efecto, color })),
         bonoEquipo: BONO_EQUIPO_NIVELES,
+        metasEquipo: METAS_EQUIPO.map(({ id, idx, titulo, desc, minAporte }) => ({
+            id,
+            idx,
+            titulo,
+            desc,
+            minAporte,
+            xp: META_EQUIPO_XP,
+            chispas: META_EQUIPO_CHISPAS,
+        })),
         eventoSemanal: eventoSemanal || EVENTOS_SEMANALES[0],
         aspectos: ASPECTOS,
         emotes: EMOTES,
@@ -753,6 +783,11 @@ module.exports = {
     COOLDOWN_CAMBIO_ESTILO_MS,
     CURACION_ALIADO_XP,
     CURACION_ALIADO_CHISPAS,
+    RESCATE_XP,
+    RESCATE_CHISPAS,
+    RESCATE_HP_FRAC,
+    COOLDOWN_RESCATE_MS,
+    COOLDOWN_RESCATADO_MS,
     ESQUIVE_XP,
     ESQUIVE_CHISPAS,
     ESQUIVE_REDUCCION_CD_MS,
@@ -767,6 +802,14 @@ module.exports = {
     CRISTAL_VITAL_RADIO_ALIADO,
     DESTELLO_COOP_XP,
     DESTELLO_COOP_CHISPAS,
+    META_EQUIPO_PRIMER_APARICION_MS,
+    META_EQUIPO_PAUSA_MS,
+    META_EQUIPO_DURACION_MS,
+    META_EQUIPO_COOLDOWN_PREMIO_MS,
+    META_EQUIPO_XP,
+    META_EQUIPO_CHISPAS,
+    META_EQUIPO_CURA,
+    METAS_EQUIPO,
     ESTILOS,
     ZONAS,
     ZONAS_LISTA,

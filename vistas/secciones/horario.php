@@ -20,11 +20,14 @@ declare(strict_types=1);
         <!-- Reloj de Bolivia + cuenta atrás real a la agenda -->
         <div class="reloj-panel">
             <div class="reloj-encabezado">
-                <svg class="ic ic-peq" aria-hidden="true"><use href="#ic-reloj"/></svg>
-                <span>Hora en Bolivia · GMT-4</span>
+                <span class="reloj-titulo">
+                    <svg class="ic ic-peq" aria-hidden="true"><use href="#ic-reloj"/></svg>
+                    <span>Hora en Bolivia</span>
+                </span>
+                <span class="reloj-gmt">GMT-4</span>
             </div>
             <div class="reloj-hora" id="currentTime" aria-live="off">--:--:--</div>
-            <p class="reloj-fecha" id="fechaBolivia">America/La_Paz</p>
+            <p class="reloj-fecha" id="fechaBolivia">Hora oficial de Bolivia</p>
 
             <div class="directo-caja" id="streamInfoBox">
                 <div class="directo-estado" id="streamStatus">
@@ -45,7 +48,7 @@ declare(strict_types=1);
                         id="btnDirectoReloj"
                     >
                         <svg class="ic" aria-hidden="true"><use href="#ic-vivo"/></svg>
-                        <span>Entrar al directo</span>
+                        <span>Entrar al directo<span class="sr-only"> (abre en nueva pestaña)</span></span>
                     </a>
                     <button
                         type="button"
@@ -63,6 +66,7 @@ declare(strict_types=1);
         <!-- Tabla semanal: 7 días de agenda -->
         <div class="tabla-envoltorio">
             <table class="tabla-agenda">
+                <caption class="sr-only">Agenda semanal de directos de Iudex a las 21:00, hora de Bolivia</caption>
                 <thead>
                     <tr>
                         <th scope="col">Día</th>
@@ -71,9 +75,9 @@ declare(strict_types=1);
                 </thead>
                 <tbody id="scheduleBody">
                     <?php foreach ($agenda as $i => $d): ?>
-                    <tr class="<?= $i === $hoyIndice ? 'hoy' : '' ?>" data-dia="<?= $i ?>">
-                        <td><span class="dia-celda"><span><?= e($d['dia']) ?></span><span class="insignia-hoy">Hoy</span></span></td>
-                        <td><span class="tema-celda"><svg class="ic ic-tema" aria-hidden="true"><use href="#<?= e(icono_agenda_dia($i)) ?>"/></svg><span class="tema-nombre"><?= e($d['tema']) ?></span><span class="tema-hora"><?= e($d['hora']) ?></span></span></td>
+                    <tr class="<?= $i === $hoyIndice ? 'hoy' : '' ?>" data-dia="<?= $i ?>"<?= $i === $hoyIndice ? ' aria-current="true"' : '' ?>>
+                        <td><span class="dia-celda"><span><?= e($d['dia']) ?></span><span class="insignia-hoy"><span class="sr-only">, </span>Hoy</span></span></td>
+                        <td><span class="tema-celda"><svg class="ic ic-tema" aria-hidden="true"><use href="#<?= e(icono_agenda_dia($i)) ?>"/></svg><span class="tema-nombre"><?= e($d['tema']) ?></span><span class="tema-hora"><span class="sr-only">, a las </span><?= e($d['hora']) ?></span></span></td>
                     </tr>
                     <?php endforeach; ?>
                 </tbody>
