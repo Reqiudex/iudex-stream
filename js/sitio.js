@@ -605,4 +605,47 @@
             if (pendientesRevelar === 0) obsRevelar.disconnect();
         }
     }
+
+    // Botón Sorpresa: salta de sitio cada 15 s sin tapar la cabecera, la barra de abajo ni el juego.
+    const btnSorpresa = document.getElementById('btnSorpresa');
+    if (btnSorpresa) {
+        const juego = document.getElementById('juego');
+        let juegoALaVista = false;
+        let listo = false;
+        const mostrar = () => {
+            btnSorpresa.hidden = !listo || juegoALaVista || Boolean(document.fullscreenElement);
+        };
+        const mover = () => {
+            const margen = 12;
+            const arriba = 80;
+            const abajo = 90;
+            const maxX = Math.max(0, window.innerWidth - btnSorpresa.offsetWidth - margen * 2);
+            const maxY = Math.max(0, window.innerHeight - btnSorpresa.offsetHeight - arriba - abajo);
+            const ocupados = Array.from(document.querySelectorAll('.btn'), (b) => b.getBoundingClientRect());
+            let x = margen;
+            let y = arriba;
+            // Varios intentos para no caer encima de un botón de la página.
+            for (let intento = 0; intento < 15; intento++) {
+                x = margen + Math.random() * maxX;
+                y = arriba + Math.random() * maxY;
+                const tapa = ocupados.some((r) => x < r.right && x + btnSorpresa.offsetWidth > r.left
+                    && y - 10 < r.bottom && y + btnSorpresa.offsetHeight > r.top);
+                if (!tapa) break;
+            }
+            btnSorpresa.style.left = Math.round(x) + 'px';
+            btnSorpresa.style.top = Math.round(y) + 'px';
+        };
+        setTimeout(() => { listo = true; mostrar(); mover(); }, 3000);
+        setInterval(() => { if (!document.hidden && !btnSorpresa.hidden) mover(); }, 15000);
+        if (juego && 'IntersectionObserver' in window) {
+            new IntersectionObserver(([entrada]) => {
+                juegoALaVista = entrada.isIntersecting;
+                mostrar();
+            }, { rootMargin: '-25% 0px -25% 0px' }).observe(juego);
+        }
+        document.addEventListener('fullscreenchange', mostrar);
+        btnSorpresa.addEventListener('click', () => {
+            window.open('https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ&start_radio=1', '_blank', 'noopener');
+        });
+    }
 })();

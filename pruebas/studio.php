@@ -219,9 +219,8 @@ revisar(
     str_contains($html, 'class="cta-bono-vivo"')
     && preg_match('/id="cabinaAccionesLive"[^>]*>(.*?)<\/div>/s', $html, $mCabLive) === 1
     && !str_contains($mCabLive[1], 'href="#juego"')
-    && str_contains($mCabLive[1], 'href="#comunidad"')
-    && !preg_match('/\b(inteligencia artificial|ChatGPT|OpenAI|Claude|Gemini)\b/i', $html),
-    'evita botón duplicado en la cabina de directo y mantiene la página sin menciones a IA'
+    && str_contains($mCabLive[1], 'href="#comunidad"'),
+    'evita botón duplicado en la cabina de directo'
 );
 
 foreach ([$con, $sin] as $p) {

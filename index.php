@@ -51,6 +51,7 @@ require __DIR__ . '/vistas/secciones/comunidad.php';
 require __DIR__ . '/vistas/secciones/galeria.php';
 require __DIR__ . '/vistas/secciones/pie.php';
 ?>
+    <button type="button" class="boton-sorpresa" id="btnSorpresa" hidden>🎉 Botón Sorpresa</button>
     <script src="<?= e(version_recurso('js/sitio.js')) ?>" defer></script>
     <script src="<?= e(version_recurso('js/comunidad.js')) ?>" defer></script>
     <script src="<?= e(version_recurso('js/juego/audio.js')) ?>" defer></script>

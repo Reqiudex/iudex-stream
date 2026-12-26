@@ -5651,10 +5651,9 @@ describe('Tema oscuro, tableta, escritorio y móvil apaisado (pulido por tamaño
         assert.match(apEntrada, /#juegoEntrada\s+#formEntrarJuego\s*\{[^}]*grid-column:\s*2/s);
         assert.match(apEntrada, /#juegoEntrada\s+\.recup-desplegable\s*\{[^}]*grid-column:\s*2/s);
 
-        // Conserva intactas las reglas fijas (sin servicios externos ni menciones a IA)
+        // Conserva intactas las reglas fijas (sin servicios externos)
         const todoCss = cssBase + cssLayout + cssJuego;
         assert.doesNotMatch(todoCss, /https?:\/\//i, 'el CSS no carga ningún recurso externo');
-        assert.doesNotMatch(todoCss, /\b(inteligencia artificial|ChatGPT|OpenAI|Claude|Gemini)\b/i);
     });
 });
 

@@ -3412,3 +3412,35 @@ body.juego-expandido .btn-volver-arriba {
         height: 40px;
     }
 }
+
+/* Botón Sorpresa */
+.boton-sorpresa {
+    position: fixed;
+    z-index: 890;
+    left: 12px;
+    top: 80px;
+    min-height: 48px;
+    padding: 12px 18px;
+    border: none;
+    border-radius: 25px;
+    background: linear-gradient(45deg, #c2255c, #0b7285);
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 0 20px rgba(194, 37, 92, 0.45);
+    animation: rebote-sorpresa 2s infinite;
+}
+
+.boton-sorpresa[hidden] {
+    display: none;
+}
+
+@keyframes rebote-sorpresa {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .boton-sorpresa { animation: none; }
+}
