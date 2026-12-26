@@ -1,0 +1,15 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 20px;
+  background: radial-gradient(circle at 50% 0%, #1b2547 0%, #080c16 62%); color: #eef2ff; font: 16px/1.5 system-ui, sans-serif; }
+.tarjeta { width: min(420px, 100%); text-align: center; padding: 28px 22px; border-radius: 22px; background: #101728; border: 1px solid #2a3556; }
+.foto { border-radius: 50%; object-fit: cover; border: 3px solid #32dfd0; }
+.paso { margin: 14px 0 4px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #32dfd0; }
+h1 { margin: 0 0 8px; font-size: 1.4rem; line-height: 1.25; text-wrap: balance; }
+.nota { margin: 0 0 18px; color: #a9b4d0; }
+a { color: #32dfd0; }
+.boton { display: block; padding: 14px 18px; border-radius: 99px; background: #eef2ff; color: #080c16; font-weight: 700; text-decoration: none; }
+.boton.tiktok { background: #fe2c55; color: #fff; }
+.boton:focus-visible, a:focus-visible { outline: 3px solid #32dfd0; outline-offset: 3px; }
+.espera { margin: 14px 0 0; color: #a9b4d0; font-variant-numeric: tabular-nums; }
+.volver { display: inline-block; margin-top: 20px; font-size: 14px; color: #a9b4d0; }

@@ -1146,6 +1146,7 @@ html[data-theme="light"] .tarjeta-red:not(.red-juego):hover {
 .red-kick { --red-col: #4ade80; }
 .red-youtube { --red-col: #fb7185; }
 .red-discord { --red-col: #818cf8; }
+.red-github { --red-col: #c4b5fd; }
 .red-whatsapp { --red-col: #34d399; }
 .red-x { --red-col: #cbd5e1; }
 .red-grupo { --red-col: #fb7185; }
@@ -1156,6 +1157,7 @@ html[data-theme="light"] .tarjeta-red:not(.red-juego):hover {
 .red-youtube .red-icono-caja { background: rgba(255, 59, 78, 0.16); color: #fb7185; }
 .red-discord .red-icono-caja { background: rgba(88, 101, 242, 0.2); color: #909cff; }
 .red-whatsapp .red-icono-caja { background: rgba(37, 211, 102, 0.16); color: #34d399; }
+.red-github .red-icono-caja { background: rgba(167, 139, 250, 0.18); color: #a78bfa; }
 .red-x .red-icono-caja { background: rgba(203, 213, 225, 0.14); color: #e2e8f0; }
 .red-grupo .red-icono-caja { background: rgba(244, 63, 94, 0.16); color: #fb7185; }
 .red-juego {
@@ -1175,6 +1177,7 @@ html[data-theme="light"] .red-discord { --red-col: #4338ca; }
 html[data-theme="light"] .red-whatsapp { --red-col: #047857; }
 html[data-theme="light"] .red-x { --red-col: #475569; }
 html[data-theme="light"] .red-grupo { --red-col: #be123c; }
+html[data-theme="light"] .red-github { --red-col: #6d28d9; }
 
 html[data-theme="light"] .red-twitch .red-icono-caja { color: #6d28d9; }
 html[data-theme="light"] .red-kick .red-icono-caja { color: #15803d; }
@@ -1183,6 +1186,7 @@ html[data-theme="light"] .red-discord .red-icono-caja { color: #4338ca; }
 html[data-theme="light"] .red-whatsapp .red-icono-caja { color: #047857; }
 html[data-theme="light"] .red-x .red-icono-caja { background: rgba(20, 25, 38, 0.08); color: #141926; }
 html[data-theme="light"] .red-grupo .red-icono-caja { color: #be123c; }
+html[data-theme="light"] .red-github .red-icono-caja { color: #6d28d9; }
 
 .red-textos {
     display: flex;

@@ -79,6 +79,14 @@ function redes_iudex(): array
             'externo' => true,
         ],
         [
+            'nombre' => 'GitHub',
+            'detalle' => 'Mis repos',
+            'url' => 'github/',
+            'icono' => 'ic-github',
+            'clase' => 'red-github',
+            'externo' => false,
+        ],
+        [
             'nombre' => 'Discord',
             'detalle' => 'Servidor',
             'url' => 'https://discord.gg/xwCzNw7set',
