@@ -17,10 +17,55 @@ function responder(int $codigo, array $v): never
     exit;
 }
 
+function etag_coincide(string $cabecera, string $etag): bool
+{
+    foreach (explode(',', $cabecera) as $parte) {
+        $candidato = trim($parte);
+        if ($candidato === '*') {
+            return true;
+        }
+        if (str_starts_with($candidato, 'W/')) {
+            $candidato = trim(substr($candidato, 2));
+        }
+        if ($candidato !== '' && hash_equals($etag, $candidato)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 $metodo = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$crudoCab = function_exists('getallheaders') ? getallheaders() : [];
+$cabeceras = is_array($crudoCab) ? array_change_key_case($crudoCab) : [];
+
+function cabecera_no_vacia(mixed ...$candidatos): string
+{
+    foreach ($candidatos as $c) {
+        if (is_string($c) && $c !== '') {
+            return $c;
+        }
+    }
+    return '';
+}
+
 if ($metodo === 'GET' || $metodo === 'HEAD') {
-    header('Cache-Control: public, max-age=10');
-    responder(200, estado_publico());
+    header('Cache-Control: no-cache');
+    $json = json_encode(estado_publico(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($json === false) {
+        responder(500, ['error' => 'No se pudo preparar la respuesta.']);
+    }
+    $etag = '"' . substr(sha1($json), 0, 16) . '"';
+    header('ETag: ' . $etag);
+    $ifNoneMatch = trim(cabecera_no_vacia($_SERVER['HTTP_IF_NONE_MATCH'] ?? null, $cabeceras['if-none-match'] ?? null));
+    if ($ifNoneMatch !== '' && etag_coincide($ifNoneMatch, $etag)) {
+        http_response_code(304);
+        exit;
+    }
+    http_response_code(200);
+    if ($metodo !== 'HEAD') {
+        echo $json;
+    }
+    exit;
 }
 header('Cache-Control: no-store');
 if ($metodo !== 'POST') {
@@ -32,8 +77,11 @@ $clave = (string) getenv('IUDEX_CLAVE');
 if (strlen($clave) < 24) {
     responder(503, ['error' => 'La conexión con Studio no está configurada.']);
 }
-$cabeceras = array_change_key_case(function_exists('getallheaders') ? getallheaders() : []);
-$autorizacion = (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? $cabeceras['authorization'] ?? '');
+$autorizacion = cabecera_no_vacia(
+    $_SERVER['HTTP_AUTHORIZATION'] ?? null,
+    $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? null,
+    $cabeceras['authorization'] ?? null
+);
 if (!hash_equals('Bearer ' . $clave, $autorizacion)) {
     responder(401, ['error' => 'Clave incorrecta.']);
 }

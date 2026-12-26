@@ -1,7 +1,12 @@
 FROM php:8.2-apache
 
-# Seguridad: ocultar versiones y enviar cabeceras de seguridad
-RUN a2enmod headers \
+# Node.js para el servidor autoritativo de Valle Chispa
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends nodejs npm \
+ && rm -rf /var/lib/apt/lists/*
+
+# Seguridad, cabeceras HTTP y proxy WebSocket (/ws -> 127.0.0.1:3001)
+RUN a2enmod headers proxy proxy_http proxy_wstunnel \
  && echo "expose_php = Off" > /usr/local/etc/php/conf.d/zz-seguridad.ini \
  && { \
       echo 'ServerTokens Prod'; \
@@ -10,6 +15,9 @@ RUN a2enmod headers \
       echo '<Directory /var/www/html>'; \
       echo '    Options -Indexes'; \
       echo '</Directory>'; \
+      echo '<Directory /var/www/html/vistas>'; \
+      echo '    Require all denied'; \
+      echo '</Directory>'; \
       echo 'Header always set Strict-Transport-Security "max-age=31536000"'; \
       echo 'Header always set X-Content-Type-Options "nosniff"'; \
       echo 'Header always set X-Frame-Options "SAMEORIGIN"'; \
@@ -17,13 +25,39 @@ RUN a2enmod headers \
       echo 'Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"'; \
       echo "Header always set Content-Security-Policy \"frame-ancestors 'self'; base-uri 'self'; object-src 'none'; upgrade-insecure-requests\""; \
       echo 'Header always unset X-Powered-By'; \
+      echo 'ProxyRequests Off'; \
+      echo 'ProxyPreserveHost On'; \
+      echo 'ProxyPass "/ws" "ws://127.0.0.1:3001/ws" timeout=300'; \
+      echo 'ProxyPassReverse "/ws" "ws://127.0.0.1:3001/ws"'; \
+      echo '<Location "/ws">'; \
+      echo '    RequestHeader set X-Iudex-Peer "expr=%{REMOTE_ADDR}"'; \
+      echo '</Location>'; \
     } > /etc/apache2/conf-available/seguridad.conf \
  && a2enconf seguridad
 
-COPY . /var/www/html/
-RUN rm -rf /var/www/html/Dockerfile /var/www/html/pruebas && chown -R www-data:www-data /var/www/html
+# Servidor del juego FUERA de la carpeta publica
+WORKDIR /srv/juego
+COPY servidor-juego/package.json /srv/juego/
+RUN npm install --omit=dev --no-audit --no-fund
+COPY servidor-juego/ /srv/juego/
+RUN chown -R www-data:www-data /srv/juego
 
-# Lo que manda Iudex Studio (api/studio.php). Fuera de la carpeta pública; montar un volumen aquí
-# para que el ranking no se pierda en cada despliegue.
+# Archivos publicos de la web
+WORKDIR /var/www/html
+COPY index.php /var/www/html/
+COPY api/ /var/www/html/api/
+COPY vistas/ /var/www/html/vistas/
+COPY css/ /var/www/html/css/
+COPY js/ /var/www/html/js/
+COPY images/ /var/www/html/images/
+RUN chown -R www-data:www-data /var/www/html
+
+# Volumen persistente compartido por Studio (studio.json) y Valle Chispa (juego.json)
 RUN install -d -o www-data -g www-data -m 750 /var/lib/iudex
+
+COPY docker/arranque.sh /usr/local/bin/arranque.sh
+RUN chmod 755 /usr/local/bin/arranque.sh
+
 EXPOSE 80
+STOPSIGNAL SIGTERM
+CMD ["/usr/local/bin/arranque.sh"]

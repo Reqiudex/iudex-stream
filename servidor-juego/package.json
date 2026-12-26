@@ -1,0 +1,13 @@
+{
+  "name": "valle-chispa-servidor",
+  "version": "1.0.0",
+  "description": "Servidor autoritativo multijugador para Valle Chispa (iudexweb)",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "ws": "8.18.0"
+  }
+}
