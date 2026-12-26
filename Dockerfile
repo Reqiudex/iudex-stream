@@ -50,6 +50,7 @@ COPY vistas/ /var/www/html/vistas/
 COPY css/ /var/www/html/css/
 COPY js/ /var/www/html/js/
 COPY images/ /var/www/html/images/
+COPY github/ /var/www/html/github/
 RUN chown -R www-data:www-data /var/www/html
 
 # Volumen persistente compartido por Studio (studio.json) y Valle Chispa (juego.json)
