@@ -1,0 +1,83 @@
+<?php
+declare(strict_types=1);
+/** @var array $agenda @var int $hoyIndice @var bool $enVivo */
+?>
+<section id="horario" class="seccion tarjeta-seccion revelable" aria-labelledby="titulo-horario">
+    <div class="seccion-cabecera">
+        <span class="seccion-icono" aria-hidden="true">
+            <svg class="ic"><use href="#ic-calendario"/></svg>
+        </span>
+        <div>
+            <span class="seccion-ceja">Agenda semanal</span>
+            <h2 id="titulo-horario">Horario y reloj de Bolivia</h2>
+            <p class="seccion-desc">Directos programados a las 21:00 (GMT-4). El aviso de EN VIVO solo aparece cuando Iudex Studio confirma que empezó.</p>
+        </div>
+    </div>
+
+    <div class="horario-rejilla">
+        <!-- Reloj de Bolivia + cuenta atras real a la agenda -->
+        <div class="reloj-panel">
+            <div class="reloj-encabezado">
+                <svg class="ic ic-peq" aria-hidden="true"><use href="#ic-reloj"/></svg>
+                <span>Hora en Bolivia · GMT-4</span>
+            </div>
+            <div class="reloj-hora" id="currentTime" aria-live="off">--:--:--</div>
+            <p class="reloj-fecha" id="fechaBolivia">America/La_Paz</p>
+
+            <div class="directo-caja" id="streamInfoBox">
+                <div class="directo-estado" id="streamStatus">
+                    <span class="estado-punto<?= $enVivo ? ' es-vivo' : '' ?>" id="puntoEstadoReloj" aria-hidden="true"></span>
+                    <span id="textoEstadoReloj"><?= $enVivo ? 'EN VIVO ahora' : 'Próximo directo de la agenda (21:00)' ?></span>
+                </div>
+                <div class="directo-contador" id="countdown">--:--:--</div>
+                <div class="directo-progreso" aria-hidden="true">
+                    <span class="directo-progreso-barra" id="progresoAgenda"></span>
+                </div>
+                <p class="directo-nota" id="notaDirecto">Cuenta atrás al próximo horario de la agenda.</p>
+                <div class="directo-acciones" id="directoAcciones" <?= $enVivo ? '' : 'hidden' ?>>
+                    <a
+                        href="https://www.tiktok.com/@reqiudex/live"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="btn btn-vivo-inline"
+                        id="btnDirectoReloj"
+                        <?= $enVivo ? '' : 'hidden' ?>
+                    >
+                        <svg class="ic" aria-hidden="true"><use href="#ic-vivo"/></svg>
+                        <span>Entrar al directo</span>
+                    </a>
+                    <button
+                        type="button"
+                        class="btn btn-secundario btn-compacto"
+                        id="btnCompartirDirectoReloj"
+                        data-compartir="directo"
+                        <?= $enVivo ? '' : 'hidden' ?>
+                    >
+                        <svg class="ic ic-peq" aria-hidden="true"><use href="#ic-compartir"/></svg>
+                        <span>Compartir directo</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabla semanal: 7 dias de agenda -->
+        <div class="tabla-envoltorio">
+            <table class="tabla-agenda">
+                <thead>
+                    <tr>
+                        <th scope="col">Día</th>
+                        <th scope="col">Tema del directo</th>
+                    </tr>
+                </thead>
+                <tbody id="scheduleBody">
+                    <?php foreach ($agenda as $i => $d): ?>
+                    <tr class="<?= $i === $hoyIndice ? 'hoy' : '' ?>" data-dia="<?= $i ?>">
+                        <td><span class="dia-celda"><span><?= e($d['dia']) ?></span><span class="insignia-hoy">Hoy</span></span></td>
+                        <td><span class="tema-celda"><svg class="ic ic-tema" aria-hidden="true"><use href="#<?= e(icono_agenda_dia($i)) ?>"/></svg><span class="tema-nombre"><?= e($d['tema']) ?></span><span class="tema-hora"><?= e($d['hora']) ?></span></span></td>
+                    </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>

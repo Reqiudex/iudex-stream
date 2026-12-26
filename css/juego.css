@@ -1,0 +1,1545 @@
+/* Estilos del juego multijugador Valle Chispa */
+
+.juego-cabecera {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+}
+
+.juego-titulo-bloque {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    flex: 1;
+    min-width: min(100%, 260px);
+}
+
+.juego-titulo-linea {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.chip-directo-juego {
+    background: var(--dorado-suave);
+    color: var(--dorado);
+    border: 1px solid var(--dorado);
+}
+
+.chip-evento-juego {
+    background: rgba(167, 139, 250, 0.16);
+    color: #c4b5fd;
+    border: 1px solid rgba(167, 139, 250, 0.45);
+}
+
+html[data-theme="light"] .chip-evento-juego {
+    background: rgba(109, 40, 217, 0.1);
+    color: #5b21b6;
+    border-color: rgba(109, 40, 217, 0.32);
+}
+
+.juego-herramientas {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#btnJuegoSonido[aria-pressed="true"] .ic-sonido-off,
+#btnJuegoMusica[aria-pressed="true"] .ic-musica-off { display: none; }
+#btnJuegoSonido[aria-pressed="false"] .ic-sonido-on,
+#btnJuegoMusica[aria-pressed="false"] .ic-musica-on { display: none; }
+
+.juego-alerta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    border-radius: var(--radio-md);
+    background: var(--vivo-suave);
+    border: 1.5px solid var(--vivo);
+}
+
+.juego-alerta-texto {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.88rem;
+}
+
+/* Escenario principal */
+.escenario-juego {
+    --hud-abajo: 68px;
+    position: relative;
+    width: 100%;
+    height: min(64svh, 500px);
+    min-height: 380px;
+    border-radius: var(--radio-lg);
+    overflow: hidden;
+    background: #0b1020;
+    border: 1.5px solid var(--borde-fuerte);
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.escenario-juego.pantalla-completa {
+    position: fixed;
+    inset: 0;
+    z-index: 1600;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    min-height: 0;
+    border-radius: 0;
+    border: none;
+}
+
+#juegoCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    -webkit-touch-callout: none;
+}
+
+/* HUD superior ultra-compacto en celular (2 filas delgadas), 1 sola fila en tableta/horizontal/escritorio */
+.hud-superior {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    right: 6px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+        "perfil derecha"
+        "centro centro";
+    align-items: center;
+    gap: 4px 6px;
+    pointer-events: none;
+    z-index: 4;
+}
+
+.escenario-juego.pantalla-completa .hud-superior {
+    top: max(6px, env(safe-area-inset-top));
+    left: max(6px, env(safe-area-inset-left));
+    right: max(6px, env(safe-area-inset-right));
+}
+
+.hud-perfil {
+    grid-area: perfil;
+    justify-self: start;
+    max-width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(11, 14, 23, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    padding: 3px 6px;
+    backdrop-filter: blur(5px);
+    color: #f4f6fb;
+}
+
+.hud-nivel {
+    font-family: var(--fuente-mono);
+    font-size: 0.69rem;
+    font-weight: 800;
+    padding: 3px 5px;
+    border-radius: 7px;
+    background: #ff8419;
+    color: #140b03;
+    white-space: nowrap;
+    flex-shrink: 0;
+    line-height: 1.05;
+}
+
+.hud-barras {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    width: clamp(78px, 24vw, 114px);
+    min-width: 0;
+}
+
+.barra-hud {
+    position: relative;
+    height: 11px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.14);
+    overflow: hidden;
+}
+
+.barra-hud .barra-relleno {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: 6px;
+    transition: width 0.14s ease;
+}
+
+.barra-vida .barra-relleno {
+    background: linear-gradient(90deg, #10b981, #34d399);
+}
+
+.barra-xp .barra-relleno {
+    background: linear-gradient(90deg, #2dd4c5, #38bdf8);
+}
+
+.barra-hud small {
+    position: relative;
+    z-index: 1;
+    display: block;
+    text-align: center;
+    font-family: var(--fuente-mono);
+    font-size: 0.58rem;
+    font-weight: 800;
+    line-height: 11px;
+    color: #ffffff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+    white-space: nowrap;
+}
+
+.hud-centro {
+    grid-area: centro;
+    justify-self: center;
+    width: min(100%, 260px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+}
+
+.hud-jefe-espera {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px;
+    border-radius: var(--radio-pill);
+    background: rgba(11, 14, 23, 0.76);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #f4f6fb;
+    font-size: 0.69rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.hud-jefe-espera.pronto {
+    border-color: #fbbf24;
+    color: #fef08a;
+}
+
+.hud-jefe-espera .ic {
+    width: 13px;
+    height: 13px;
+    color: #fbbf24;
+}
+
+/* Barra del jefe en UNA SOLA tira compacta en celular para no tapar el campo */
+.hud-jefe-vivo {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 7px;
+    border-radius: 9px;
+    background: rgba(11, 14, 23, 0.84);
+    border: 1.5px solid #fb7185;
+    color: #ffffff;
+    backdrop-filter: blur(5px);
+}
+
+.hud-jefe-vivo.es-dorado {
+    border-color: #fbbf24;
+    box-shadow: 0 0 14px -4px rgba(251, 191, 36, 0.65);
+}
+
+.hud-jefe-vivo.en-furia {
+    box-shadow: 0 0 14px -3px rgba(251, 113, 133, 0.75);
+}
+
+.hud-jefe-nombre {
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 44%;
+    flex-shrink: 0;
+}
+
+.barra-jefe {
+    flex: 1;
+    min-width: 72px;
+    height: 12px;
+}
+
+.barra-jefe small {
+    line-height: 12px;
+    font-size: 0.58rem;
+}
+
+.barra-jefe .barra-relleno {
+    background: linear-gradient(90deg, #ef4444, #fb7185);
+}
+
+.hud-jefe-vivo.es-dorado .barra-jefe .barra-relleno {
+    background: linear-gradient(90deg, #f59e0b, #fde047);
+}
+
+.hud-derecha {
+    grid-area: derecha;
+    justify-self: end;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.hud-chispas {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    border-radius: 10px;
+    background: rgba(11, 14, 23, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #fbbf24;
+    font-family: var(--fuente-mono);
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.hud-btn-salir-fs {
+    pointer-events: auto;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1.5px solid rgba(255, 255, 255, 0.22);
+    background: rgba(11, 14, 23, 0.84);
+    color: #ffffff;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+
+/* Fila compacta bajo el HUD: 1 sola linea limpia, siempre a la izquierda del minimapa */
+.hud-objetivo-fila {
+    position: absolute;
+    top: var(--hud-abajo);
+    left: 6px;
+    max-width: calc(100% - 72px);
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    pointer-events: none;
+    z-index: 4;
+}
+
+.escenario-juego.pantalla-completa .hud-objetivo-fila {
+    left: max(6px, env(safe-area-inset-left));
+}
+
+.hud-objetivo {
+    min-width: 0;
+    padding: 2px 7px;
+    border-radius: 8px;
+    background: rgba(11, 14, 23, 0.7);
+    border: 1px solid rgba(45, 212, 197, 0.34);
+    color: #e2e8f0;
+    font-size: 0.66rem;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    backdrop-filter: blur(4px);
+}
+
+.hud-objetivo.es-jefe {
+    border-color: rgba(251, 113, 133, 0.6);
+    color: #ffe4e6;
+}
+
+.hud-objetivo.es-completo {
+    border-color: rgba(52, 211, 153, 0.55);
+    color: #a7f3d0;
+}
+
+/* En celular la barra del jefe ya indica el objetivo; ocultamos texto redundante */
+@media (max-width: 579px) {
+    .hud-objetivo.ocultar-movil-jefe {
+        display: none;
+    }
+}
+
+.hud-zona {
+    flex-shrink: 0;
+    padding: 2px 6px;
+    border-radius: 8px;
+    background: rgba(11, 14, 23, 0.66);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #cbd5e1;
+    font-size: 0.63rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.hud-equipo {
+    flex-shrink: 0;
+    padding: 2px 6px;
+    border-radius: var(--radio-pill);
+    background: rgba(45, 212, 197, 0.22);
+    border: 1px solid rgba(45, 212, 197, 0.7);
+    color: #99f6e4;
+    font-size: 0.63rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.hud-combo {
+    flex-shrink: 0;
+    padding: 2px 6px;
+    border-radius: var(--radio-pill);
+    background: linear-gradient(135deg, #ff8419, #f59e0b);
+    color: #140b03;
+    font-family: var(--fuente-mono);
+    font-size: 0.66rem;
+    font-weight: 800;
+    box-shadow: 0 3px 10px -4px rgba(255, 132, 25, 0.7);
+    white-space: nowrap;
+}
+
+/* Celebracion central no bloqueante (subida de nivel / cofre) */
+.juego-celebracion {
+    position: absolute;
+    top: 32%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 7;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 8px 14px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(180, 83, 9, 0.92), rgba(234, 88, 12, 0.9));
+    border: 1.5px solid #fde047;
+    color: #ffffff;
+    text-align: center;
+    box-shadow: 0 10px 26px -8px rgba(251, 191, 36, 0.8);
+    animation: celebrarPop 0.28s ease-out;
+}
+
+.juego-celebracion strong {
+    font-size: 0.98rem;
+    font-weight: 900;
+    letter-spacing: 0.03em;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.juego-celebracion span {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #fef9c3;
+}
+
+@keyframes celebrarPop {
+    0% { opacity: 0; transform: translate(-50%, -44%) scale(0.86); }
+    100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+/* Avisos flotantes compactos que se van solos sin tapar el jefe ni el centro */
+.juego-avisos {
+    position: absolute;
+    bottom: 82px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: min(86%, 320px);
+    pointer-events: none;
+    z-index: 6;
+}
+
+.escenario-juego.pantalla-completa .juego-avisos {
+    bottom: calc(80px + env(safe-area-inset-bottom));
+}
+
+.juego-aviso-item {
+    padding: 4px 11px;
+    border-radius: var(--radio-pill);
+    background: rgba(11, 14, 23, 0.82);
+    border: 1px solid rgba(45, 212, 197, 0.65);
+    color: #f8fafc;
+    font-size: 0.73rem;
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: center;
+    box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.85);
+    animation: avisoAutoOcultar 2.65s ease forwards;
+}
+
+@keyframes avisoAutoOcultar {
+    0% { opacity: 0; transform: translateY(6px) scale(0.96); }
+    9% { opacity: 1; transform: translateY(0) scale(1); }
+    84% { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(-4px) scale(0.98); }
+}
+
+/* Ayuda de teclado: solo visible en escritorio con puntero fino */
+.hud-teclas-ayuda {
+    display: none;
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    align-items: center;
+    gap: 10px;
+    padding: 4px 12px;
+    border-radius: var(--radio-pill);
+    background: rgba(11, 14, 23, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #cbd5e1;
+    font-size: 0.7rem;
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 4;
+    backdrop-filter: blur(4px);
+}
+
+.hud-teclas-ayuda kbd,
+.hab-tecla {
+    display: inline-block;
+    font-family: var(--fuente-mono);
+    font-size: 0.64rem;
+    font-weight: 800;
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    color: #ffffff;
+    line-height: 1.25;
+}
+
+.hab-tecla {
+    display: none;
+    position: absolute;
+    top: 3px;
+    font-size: 0.55rem;
+    padding: 1px 4px;
+    background: rgba(11, 14, 23, 0.72);
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+.hab-tecla-emote {
+    top: -6px;
+    right: -6px;
+}
+
+/* Emotes seguros (sin chat libre) */
+.hud-emotes {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 8px;
+    z-index: 5;
+}
+
+.escenario-juego.pantalla-completa .hud-emotes {
+    left: max(10px, env(safe-area-inset-left));
+    bottom: max(10px, env(safe-area-inset-bottom));
+}
+
+.btn-emote-toggle {
+    position: relative;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.24);
+    background: rgba(11, 14, 23, 0.8);
+    color: #f4f6fb;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+}
+
+.emotes-bandeja {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 6px;
+    padding: 8px;
+    border-radius: 14px;
+    background: rgba(11, 14, 23, 0.92);
+    border: 1.5px solid rgba(45, 212, 197, 0.4);
+    backdrop-filter: blur(8px);
+}
+
+.btn-emote-frase {
+    min-height: 38px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.btn-emote-frase:hover {
+    background: rgba(45, 212, 197, 0.24);
+    border-color: #2dd4c5;
+}
+
+/* Botones tactiles de habilidades (pulgar derecho) */
+.hud-habilidades {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    z-index: 5;
+}
+
+.escenario-juego.pantalla-completa .hud-habilidades {
+    right: max(10px, env(safe-area-inset-right));
+    bottom: max(10px, env(safe-area-inset-bottom));
+}
+
+.btn-habilidad {
+    position: relative;
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.28);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    color: #ffffff;
+    cursor: pointer;
+    box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.85);
+    overflow: hidden;
+    touch-action: manipulation;
+    -webkit-touch-callout: none;
+    transition: transform 0.1s ease, opacity 0.15s ease;
+}
+
+.btn-habilidad:active {
+    transform: scale(0.94);
+}
+
+.btn-hab-impulso {
+    background: linear-gradient(145deg, #ff8419, #c2410c);
+}
+
+.btn-hab-nova {
+    background: linear-gradient(145deg, #0d9488, #2dd4c5);
+    color: #06211f;
+}
+
+.btn-habilidad.en-recarga {
+    opacity: 0.65;
+}
+
+.hab-nombre {
+    font-size: 0.64rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.hab-cd {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgba(11, 14, 23, 0.72);
+    color: #ffffff;
+    font-family: var(--fuente-mono);
+    font-size: 0.96rem;
+    font-weight: 800;
+}
+
+/* Capas de entrada y tutorial */
+.juego-capa {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    background: rgba(9, 13, 24, 0.84);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    overflow-y: auto;
+}
+
+.juego-modal-card {
+    width: 100%;
+    max-width: 380px;
+    padding: 20px;
+    border-radius: var(--radio-lg);
+    background: var(--superficie);
+    border: 1.5px solid var(--borde-fuerte);
+    color: var(--texto);
+    text-align: center;
+    box-shadow: var(--sombra);
+}
+
+.juego-modal-logo {
+    width: 84px;
+    height: 84px;
+    margin: 0 auto 10px;
+}
+
+.juego-modal-logo canvas {
+    width: 100%;
+    height: 100%;
+}
+
+.juego-modal-card h3 {
+    font-size: 1.25rem;
+    font-weight: 800;
+    margin-bottom: 6px;
+}
+
+.juego-modal-card p {
+    font-size: 0.88rem;
+    color: var(--texto-suave);
+}
+
+.juego-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.juego-form input,
+.cuenta-form input {
+    min-height: 44px;
+    padding: 10px 12px;
+    border-radius: var(--radio-md);
+    border: 1.5px solid var(--borde);
+    background: var(--superficie-2);
+    color: var(--texto);
+    width: 100%;
+}
+
+.form-error {
+    color: var(--peligro) !important;
+    font-weight: 700;
+    font-size: 0.84rem !important;
+}
+
+.recup-desplegable {
+    margin-top: 14px;
+    text-align: left;
+    font-size: 0.85rem;
+    color: var(--texto-suave);
+}
+
+.recup-desplegable summary {
+    cursor: pointer;
+    font-weight: 700;
+    color: var(--turquesa);
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.tutorial-card {
+    text-align: left;
+    max-width: 430px;
+}
+
+.tutorial-card h3 {
+    margin-top: 8px;
+}
+
+.tutorial-pasos {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 14px 0 16px;
+}
+
+.tutorial-pasos li {
+    padding: 10px 12px;
+    border-radius: var(--radio-md);
+    background: var(--superficie-2);
+    border: 1px solid var(--borde);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.86rem;
+}
+
+.tutorial-pasos span {
+    color: var(--texto-suave);
+}
+
+/* Panel inferior de progreso y personalizacion */
+.juego-panel-progreso {
+    margin-top: 16px;
+    border-radius: var(--radio-lg);
+    background: var(--superficie-2);
+    border: 1.5px solid var(--borde);
+    overflow: hidden;
+}
+
+.juego-tabs {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    padding: 8px;
+    background: var(--superficie);
+    border-bottom: 1px solid var(--borde);
+    scrollbar-width: none;
+}
+
+.juego-tab {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 8px 14px;
+    border-radius: var(--radio-md);
+    border: 1.5px solid transparent;
+    background: transparent;
+    color: var(--texto-suave);
+    font-weight: 700;
+    font-size: 0.88rem;
+    cursor: pointer;
+}
+
+.juego-tab[aria-selected="true"] {
+    background: var(--acento-suave);
+    border-color: var(--borde-fuerte);
+    color: var(--acento);
+}
+
+.juego-tab-cuerpo {
+    padding: 16px;
+}
+
+.vacio-juego {
+    color: var(--texto-suave);
+    font-size: 0.9rem;
+    text-align: center;
+    padding: 12px;
+}
+
+/* Estilo de juego (desbloqueado al nivel 5) */
+.estilo-bloque {
+    margin-bottom: 14px;
+    padding: 12px 14px;
+    border-radius: var(--radio-md);
+    background: var(--superficie);
+    border: 1.5px solid var(--borde-fuerte);
+}
+
+.estilo-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    margin-bottom: 10px;
+}
+
+.estilo-cabecera strong {
+    font-size: 0.94rem;
+}
+
+.estilo-cabecera span {
+    font-size: 0.8rem;
+    color: var(--texto-suave);
+}
+
+.estilo-rejilla {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+}
+
+.estilo-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 10px 12px;
+    border-radius: var(--radio-md);
+    background: var(--superficie-2);
+    border: 1.5px solid var(--borde);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.estilo-card:hover:not(:disabled) {
+    transform: translateY(-1px);
+    border-color: var(--turquesa);
+}
+
+.estilo-card:disabled {
+    opacity: 0.62;
+    cursor: not-allowed;
+}
+
+.estilo-card.activo {
+    border-color: var(--turquesa);
+    background: var(--turquesa-suave);
+}
+
+.estilo-card-top {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.estilo-card-top strong {
+    font-size: 0.88rem;
+}
+
+.estilo-rol {
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: var(--radio-pill);
+    background: var(--superficie);
+    color: var(--turquesa);
+}
+
+.estilo-card small {
+    font-size: 0.78rem;
+    color: var(--texto-suave);
+    line-height: 1.3;
+}
+
+.estilo-accion {
+    margin-top: 2px;
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: var(--acento);
+}
+
+/* Evento semanal destacado en Misiones */
+.evento-semanal-caja {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    padding: 11px 14px;
+    margin-bottom: 10px;
+    border-radius: var(--radio-md);
+    background: rgba(167, 139, 250, 0.14);
+    border: 1.5px solid rgba(167, 139, 250, 0.5);
+    font-size: 0.86rem;
+}
+
+.evento-semanal-caja strong {
+    color: var(--texto);
+}
+
+.evento-semanal-caja span {
+    color: var(--texto-suave);
+    font-size: 0.82rem;
+}
+
+/* Mejoras */
+.mejoras-lista {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+}
+
+.mejora-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: var(--radio-md);
+    background: var(--superficie);
+    border: 1px solid var(--borde);
+}
+
+.mejora-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.mejora-info strong {
+    font-size: 0.95rem;
+}
+
+.mejora-info small {
+    font-size: 0.8rem;
+    color: var(--texto-suave);
+}
+
+.mejora-pips {
+    display: flex;
+    gap: 4px;
+    margin-top: 4px;
+}
+
+.mejora-pip {
+    width: 16px;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--superficie-2);
+    border: 1px solid var(--borde);
+}
+
+.mejora-pip.lleno {
+    background: var(--acento);
+    border-color: var(--acento);
+}
+
+/* Aspectos */
+.aspectos-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 14px;
+}
+
+.aspectos-preview {
+    width: 88px;
+    height: 88px;
+    border-radius: var(--radio-md);
+    background: #0e1528;
+    border: 1.5px solid var(--borde-fuerte);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+}
+
+.aspectos-preview canvas {
+    width: 84px;
+    height: 84px;
+}
+
+.aspectos-subtabs,
+.ranking-juego-modos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.subtab-btn {
+    min-height: 40px;
+    padding: 6px 12px;
+    border-radius: var(--radio-pill);
+    border: 1.5px solid var(--borde);
+    background: var(--superficie);
+    color: var(--texto-suave);
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.subtab-btn[aria-pressed="true"] {
+    background: var(--turquesa-suave);
+    border-color: var(--turquesa);
+    color: var(--turquesa);
+}
+
+.aspectos-rejilla {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.aspecto-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    padding: 12px;
+    border-radius: var(--radio-md);
+    background: var(--superficie);
+    border: 1.5px solid var(--borde);
+    text-align: left;
+    cursor: pointer;
+    min-height: 76px;
+}
+
+.aspecto-card.equipado {
+    border-color: var(--turquesa);
+    background: var(--turquesa-suave);
+}
+
+.aspecto-card.directo-exclusivo {
+    border-color: var(--dorado);
+}
+
+.aspecto-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+}
+
+.muestra-color {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    flex-shrink: 0;
+}
+
+.aspecto-card strong {
+    font-size: 0.88rem;
+}
+
+.aspecto-efecto {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--turquesa);
+    line-height: 1.25;
+}
+
+.aspecto-estado {
+    font-size: 0.77rem;
+    color: var(--texto-suave);
+}
+
+/* Misiones, escalera de racha y cofre diario */
+.racha-resumen {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    border-radius: var(--radio-md);
+    background: var(--acento-suave);
+    border: 1px solid var(--borde-fuerte);
+    font-size: 0.88rem;
+}
+
+.racha-calendario {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.racha-dia {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 7px 3px;
+    border-radius: 10px;
+    background: var(--superficie);
+    border: 1px solid var(--borde);
+    text-align: center;
+    font-size: 0.7rem;
+}
+
+.racha-dia strong {
+    font-family: var(--fuente-mono);
+    font-size: 0.74rem;
+}
+
+.racha-dia span {
+    color: var(--texto-suave);
+    line-height: 1.15;
+}
+
+.racha-dia.hecho {
+    border-color: var(--exito);
+    background: rgba(52, 211, 153, 0.12);
+}
+
+.racha-dia.actual {
+    border-color: var(--acento);
+    background: var(--acento-suave);
+}
+
+.racha-dia.manana {
+    border-style: dashed;
+    border-color: var(--dorado);
+}
+
+.cofre-diario-caja {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 11px 14px;
+    margin-bottom: 12px;
+    border-radius: var(--radio-md);
+    background: var(--dorado-suave);
+    border: 1.5px solid var(--dorado);
+    font-size: 0.86rem;
+}
+
+.cofre-diario-caja.abierto {
+    background: rgba(52, 211, 153, 0.12);
+    border-color: var(--exito);
+}
+
+.misiones-lista,
+.logros-rejilla {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+}
+
+.mision-card,
+.logro-card {
+    padding: 12px 14px;
+    border-radius: var(--radio-md);
+    background: var(--superficie);
+    border: 1px solid var(--borde);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.mision-card.lista,
+.logro-card.lista {
+    border-color: var(--exito);
+}
+
+.mision-fila {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.9rem;
+}
+
+.mision-barra {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--superficie-2);
+    overflow: hidden;
+}
+
+.mision-barra span {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, var(--acento), var(--turquesa));
+}
+
+/* Ranking del juego */
+.ranking-juego-barra {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.mi-puesto-nota {
+    font-size: 0.85rem;
+    color: var(--texto-suave);
+    margin-bottom: 10px;
+}
+
+.ranking-juego-lista {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.ranking-juego-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: var(--radio-md);
+    background: var(--superficie);
+    border: 1px solid var(--borde);
+    font-size: 0.9rem;
+}
+
+.ranking-juego-item.es-yo {
+    border-color: var(--turquesa);
+    background: var(--turquesa-suave);
+}
+
+.ranking-juego-puesto {
+    width: 26px;
+    font-family: var(--fuente-mono);
+    font-weight: 800;
+    color: var(--acento);
+}
+
+.ranking-juego-nombre {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 700;
+}
+
+.ranking-juego-xp {
+    font-family: var(--fuente-mono);
+    font-size: 0.84rem;
+    color: var(--texto-suave);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Cuenta y codigo de recuperacion */
+.cuenta-rejilla {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+}
+
+.cuenta-bloque {
+    padding: 14px;
+    border-radius: var(--radio-md);
+    background: var(--superficie);
+    border: 1px solid var(--borde);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.cuenta-bloque h4 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.96rem;
+}
+
+.cuenta-form {
+    display: flex;
+    gap: 8px;
+}
+
+.cuenta-ayuda {
+    font-size: 0.82rem;
+    color: var(--texto-suave);
+}
+
+.codigo-caja {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--radio-md);
+    background: var(--superficie-2);
+    border: 1.5px dashed var(--turquesa);
+}
+
+.codigo-caja code {
+    font-family: var(--fuente-mono);
+    font-size: 1rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: var(--turquesa);
+}
+
+/* Ajustes responsivos: celular estrecho */
+@media (max-width: 480px) {
+    .seccion-juego {
+        padding: 14px;
+    }
+
+    .racha-calendario {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+/* Celular en horizontal (apaisado): HUD en 1 fila delgada, mas altura util */
+@media (max-height: 500px) and (orientation: landscape) {
+    .escenario-juego {
+        height: min(82svh, 380px);
+        min-height: 250px;
+    }
+
+    .hud-superior {
+        grid-template-columns: auto minmax(150px, 1fr) auto;
+        grid-template-areas: "perfil centro derecha";
+        gap: 6px;
+    }
+
+    .hud-centro {
+        width: min(100%, 240px);
+    }
+
+    .juego-avisos {
+        bottom: 10px;
+        width: min(56%, 320px);
+    }
+
+    .btn-habilidad {
+        width: 50px;
+        height: 50px;
+    }
+
+    .btn-emote-toggle {
+        width: 38px;
+        height: 38px;
+    }
+
+    .hud-objetivo.es-jefe {
+        display: none;
+    }
+}
+
+/* Tableta (>= 580px): HUD superior en 1 sola fila */
+@media (min-width: 580px) {
+    .hud-superior {
+        top: 9px;
+        left: 10px;
+        right: 10px;
+        grid-template-columns: auto minmax(180px, 1fr) auto;
+        grid-template-areas: "perfil centro derecha";
+        gap: 10px;
+    }
+
+    .hud-perfil {
+        padding: 5px 8px;
+        gap: 7px;
+    }
+
+    .hud-nivel {
+        font-size: 0.75rem;
+        padding: 4px 7px;
+    }
+
+    .barra-hud {
+        height: 13px;
+    }
+
+    .barra-hud small {
+        font-size: 0.63rem;
+        line-height: 13px;
+    }
+
+    .hud-centro {
+        width: min(100%, 270px);
+    }
+
+    .hud-jefe-vivo {
+        padding: 4px 9px;
+    }
+
+    .hud-jefe-nombre {
+        font-size: 0.72rem;
+    }
+
+    .hud-chispas {
+        padding: 5px 9px;
+        font-size: 0.82rem;
+    }
+
+    .hud-objetivo-fila {
+        left: 10px;
+        max-width: calc(100% - 104px);
+        gap: 6px;
+    }
+
+    .hud-objetivo,
+    .hud-zona,
+    .hud-equipo {
+        font-size: 0.72rem;
+        padding: 3px 8px;
+    }
+
+    .juego-avisos {
+        bottom: 16px;
+        width: min(54%, 360px);
+    }
+
+    .btn-habilidad {
+        width: 64px;
+        height: 64px;
+    }
+
+    .btn-emote-toggle {
+        width: 46px;
+        height: 46px;
+    }
+}
+
+@media (min-width: 640px) {
+    .escenario-juego {
+        height: min(64svh, 520px);
+    }
+
+    .mejoras-lista,
+    .logros-rejilla,
+    .cuenta-rejilla {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .estilo-rejilla,
+    .aspectos-rejilla {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+/* Escritorio (>= 900px): arena amplia + ayudas discretas de teclado */
+@media (min-width: 900px) {
+    .escenario-juego {
+        height: min(68vh, 560px);
+    }
+
+    .aspectos-rejilla {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .cuenta-rejilla {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+    .hud-teclas-ayuda {
+        display: inline-flex;
+    }
+
+    .hab-tecla {
+        display: inline-block;
+    }
+
+    .btn-habilidad {
+        padding-top: 10px;
+    }
+
+    .juego-avisos {
+        bottom: 44px;
+    }
+}
