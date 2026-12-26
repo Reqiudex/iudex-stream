@@ -1,8 +1,11 @@
 FROM php:8.2-apache
 
-# Node.js para el servidor autoritativo de Valle Chispa
+# Node.js (Valle Chispa y bot de Discord) y GD para volver a dibujar los fanarts
 RUN apt-get update \
- && apt-get install -y --no-install-recommends nodejs npm \
+ && apt-get install -y --no-install-recommends nodejs npm libpng-dev libjpeg62-turbo-dev libwebp-dev \
+ && docker-php-ext-configure gd --with-jpeg --with-webp \
+ && docker-php-ext-install -j2 gd exif \
+ && printf 'upload_max_filesize=8M\npost_max_size=9M\nmemory_limit=256M\n' > /usr/local/etc/php/conf.d/zz-subidas.ini \
  && rm -rf /var/lib/apt/lists/*
 
 # Seguridad, cabeceras HTTP y proxy WebSocket (/ws -> 127.0.0.1:3001)
@@ -41,6 +44,13 @@ COPY servidor-juego/package.json /srv/juego/
 RUN npm install --omit=dev --no-audit --no-fund
 COPY servidor-juego/ /srv/juego/
 RUN chown -R www-data:www-data /srv/juego
+
+# Bot de Discord y tareas, tambien fuera de la carpeta publica
+WORKDIR /srv/bot-discord
+COPY bot-discord/package.json /srv/bot-discord/
+RUN npm install --omit=dev --no-audit --no-fund
+COPY bot-discord/ /srv/bot-discord/
+COPY tareas/ /srv/tareas/
 
 # Archivos publicos de la web
 WORKDIR /var/www/html
