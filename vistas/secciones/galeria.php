@@ -63,9 +63,9 @@ function arte_vitrina_svg(string $tipo): string
                     <h2 id="titulo-galeria">Galería de fanarts y saludos</h2>
                 </div>
             </div>
-            <a href="https://discord.gg/xwCzNw7set" target="_blank" rel="noopener noreferrer" class="btn btn-secundario btn-compacto" aria-label="Enviar aporte en Discord (abre en nueva pestaña)">
+            <a href="#subir-fanart" class="btn btn-secundario btn-compacto">
                 <svg class="ic ic-peq" aria-hidden="true"><use href="#ic-enviar"/></svg>
-                <span>Enviar aporte</span>
+                <span>Subir fanart</span>
             </a>
         </div>
         <p class="seccion-desc">Muro abierto para los dibujos, arte píxel, saludos y clips que la comunidad comparte en Discord y WhatsApp.</p>
@@ -95,6 +95,29 @@ function arte_vitrina_svg(string $tipo): string
         </article>
         <?php endforeach; ?>
     </div>
+
+    <?php if ($aprobados = fanart_lista('publicado', 24)): ?>
+    <h3 class="fanart-titulo">Fanarts de la comunidad</h3>
+    <ul class="fanart-muro">
+        <?php foreach ($aprobados as $f): ?>
+        <li><a href="api/fanart.php?img=<?= e($f['id']) ?>" target="_blank" rel="noopener">
+            <img src="api/fanart.php?img=<?= e($f['id']) ?>" alt="Fanart de <?= e($f['nombre']) ?>" width="<?= (int) $f['ancho'] ?>" height="<?= (int) $f['alto'] ?>" loading="lazy">
+            <span><?= e($f['nombre']) ?></span>
+        </a></li>
+        <?php endforeach; ?>
+    </ul>
+    <?php endif; ?>
+
+    <form id="subir-fanart" class="fanart-form" action="api/fanart.php" method="post" enctype="multipart/form-data">
+        <h3>Sube tu fanart</h3>
+        <p>Iudex revisa cada imagen antes de que aparezca aquí.<?php if (getenv('DISCORD_FANART_CANAL')): ?> También puedes mandarla en el canal de fanarts de <a href="https://discord.gg/xwCzNw7set" target="_blank" rel="noopener noreferrer">Discord</a>.<?php endif; ?></p>
+        <label>Tu nombre o apodo <input type="text" name="nombre" maxlength="40" autocomplete="nickname"></label>
+        <label>Imagen (PNG, JPG o WEBP, hasta 8 MB) <input type="file" name="archivo" accept="image/png,image/jpeg,image/webp" required></label>
+        <input type="text" name="web" class="fanart-trampa" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <label class="fanart-acepto"><input type="checkbox" name="acepto" value="1" required> <span>Puedo compartir esta imagen y acepto que se muestre en la web.</span></label>
+        <button type="submit" class="btn btn-primario btn-compacto">Enviar a revisión</button>
+        <p class="fanart-estado" role="status"></p>
+    </form>
 
     <div class="galeria-convocatoria">
         <p>

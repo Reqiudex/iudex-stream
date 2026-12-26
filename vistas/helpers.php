@@ -22,6 +22,7 @@ function enlaces_navegacion(): array
     return [
         ['href' => '#inicio', 'texto' => 'Inicio'],
         ['href' => '#horario', 'texto' => 'Horario'],
+        ['href' => '#votacion', 'texto' => 'Vota'],
         ['href' => '#juego', 'texto' => 'Valle Chispa'],
         ['href' => '#comunidad', 'texto' => 'Comunidad'],
         ['href' => '#galeria', 'texto' => 'Galería'],

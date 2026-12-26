@@ -1,0 +1,41 @@
+/* Muro de fanarts aprobados y formulario de envío */
+.fanart-muro a { color: inherit; text-decoration: none; }
+.fanart-titulo { margin: 22px 0 10px; font-size: 1.05rem; }
+.fanart-muro { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+.fanart-muro li { min-width: 0; border: 1px solid var(--borde); border-radius: var(--radio-md); overflow: hidden; background: var(--superficie); }
+.fanart-muro img { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; }
+.fanart-muro span { display: block; padding: 6px 10px; font-size: 0.85rem; color: var(--texto-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.fanart-form { margin-top: 18px; padding: 18px; display: grid; gap: 12px; border: 1px dashed var(--borde-fuerte); border-radius: var(--radio-lg); background: var(--superficie-transl); scroll-margin-top: calc(var(--barra-altura) + 12px); }
+.fanart-form h3 { margin: 0; font-size: 1.1rem; }
+.fanart-form p { margin: 0; color: var(--texto-suave); }
+.fanart-form label { display: grid; gap: 6px; font-weight: 600; min-width: 0; }
+.fanart-form input:not([type="checkbox"]):not(.fanart-trampa) { width: 100%; min-width: 0; min-height: 44px; padding: 9px 12px; font: inherit; font-weight: 400; color: var(--texto); background: var(--fondo-elevado); border: 1px solid var(--borde); border-radius: var(--radio-sm); }
+.fanart-form .fanart-acepto { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; }
+.fanart-acepto input { flex: none; width: 20px; height: 20px; margin-top: 2px; }
+.fanart-trampa { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.fanart-form button { justify-self: start; min-height: 44px; }
+.fanart-estado:empty { display: none; }
+.fanart-form .fanart-estado { color: var(--texto); font-weight: 600; }
+
+/* Votación del juego del miércoles */
+.voto-proximo { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--borde-fuerte); border-radius: var(--radio-md); background: var(--acento-suave); }
+.voto-lista { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; }
+.voto-lista li { position: relative; display: flex; gap: 12px; align-items: center; min-width: 0; padding: 8px 8px 8px 14px; border: 1px solid var(--borde); border-radius: var(--radio-md); overflow: hidden; }
+.voto-lista li::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--parte, 0%); background: var(--turquesa-suave); }
+.voto-lista li > * { position: relative; }
+.voto-lista .voto-nombre { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.voto-lista .voto-cuenta { color: var(--texto-suave); white-space: nowrap; }
+.voto-lista li.es-mio { border-color: var(--turquesa); }
+.voto-lista button { min-height: 44px; }
+.voto-vacio { color: var(--texto-suave); }
+.voto-form { display: grid; gap: 8px; position: relative; max-width: 520px; }
+.voto-form label { font-weight: 600; }
+.voto-form input { width: 100%; min-width: 0; min-height: 44px; padding: 9px 12px; font: inherit; color: var(--texto); background: var(--fondo-elevado); border: 1px solid var(--borde); border-radius: var(--radio-sm); }
+.voto-sugerencias { list-style: none; margin: 0; padding: 4px; max-height: 260px; overflow-y: auto; background: var(--superficie); border: 1px solid var(--borde-fuerte); border-radius: var(--radio-md); box-shadow: var(--sombra-suave); }
+.voto-sugerencias li { padding: 10px 12px; border-radius: var(--radio-sm); cursor: pointer; }
+.voto-sugerencias li[aria-selected="true"], .voto-sugerencias li:hover { background: var(--acento-suave); }
+.voto-form button { justify-self: start; min-height: 44px; }
+.voto-estado:empty { display: none; }
+.voto-estado, .voto-retirados { margin: 10px 0 0; }
+.voto-retirados { color: var(--texto-suave); font-size: 0.9rem; }

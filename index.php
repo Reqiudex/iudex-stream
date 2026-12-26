@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 require __DIR__ . '/api/comun.php';
+require __DIR__ . '/api/fanart-comun.php';
+require __DIR__ . '/api/votos-comun.php';
 require __DIR__ . '/vistas/helpers.php';
 
 $estadoStudio = estado_publico();
@@ -40,12 +42,14 @@ $hoyIndice = dia_de_hoy();
     <link rel="stylesheet" href="<?= e(version_recurso('css/base.css')) ?>">
     <link rel="stylesheet" href="<?= e(version_recurso('css/layout.css')) ?>">
     <link rel="stylesheet" href="<?= e(version_recurso('css/juego.css')) ?>">
+    <link rel="stylesheet" href="<?= e(version_recurso('css/participa.css')) ?>">
 </head>
 <body data-en-vivo="<?= $enVivo ? '1' : '0' ?>">
 <?php
 require __DIR__ . '/vistas/iconos.php';
 require __DIR__ . '/vistas/secciones/cabecera.php';
 require __DIR__ . '/vistas/secciones/horario.php';
+require __DIR__ . '/vistas/secciones/votacion.php';
 require __DIR__ . '/vistas/secciones/juego.php';
 require __DIR__ . '/vistas/secciones/comunidad.php';
 require __DIR__ . '/vistas/secciones/galeria.php';
@@ -54,6 +58,8 @@ require __DIR__ . '/vistas/secciones/pie.php';
     <button type="button" class="boton-sorpresa" id="btnSorpresa" hidden>🎉 Botón Sorpresa</button>
     <script src="<?= e(version_recurso('js/sitio.js')) ?>" defer></script>
     <script src="<?= e(version_recurso('js/comunidad.js')) ?>" defer></script>
+    <script src="<?= e(version_recurso('js/votacion.js')) ?>" defer></script>
+    <script src="<?= e(version_recurso('js/fanart.js')) ?>" defer></script>
     <script src="<?= e(version_recurso('js/juego/audio.js')) ?>" defer></script>
     <script src="<?= e(version_recurso('js/juego/arte.js')) ?>" defer></script>
     <script src="<?= e(version_recurso('js/juego/cliente.js')) ?>" defer></script>
