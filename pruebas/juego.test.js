@@ -17,14 +17,23 @@ const {
     VELOCIDAD_BASE,
     ATAQUE_DANIO_BASE,
     ATAQUE_RANGO,
+    COMBO_VENTANA_MS,
     AFK_INACTIVO_MS,
     AFK_DESCONEXION_MS,
     MAX_CRISTALES_MUNDO,
     COSTO_CAMBIO_ESTILO,
     MEJORAS,
     ASPECTOS,
+    RACHA_RECOMPENSAS,
     COFRE_DIARIO,
     JEFE_CONFIG,
+    DESTELLO_DURACION_MS,
+    DESTELLO_PULSO_MS,
+    DESTELLO_LLEGADA_XP,
+    DESTELLO_LLEGADA_CHISPAS,
+    xpParaSiguienteNivel,
+    siguienteRachaCuenta,
+    catalogoPublico,
     zonaEnPosicion,
     eventoSemanalParaSemana,
 } = require('../servidor-juego/constantes');
@@ -640,8 +649,10 @@ describe('Arte Canvas 2D: proteccion contra radios negativos/NaN y sincronia de 
                 Arte.dibujarMonstruo(ctx, m * 30, 20, m, 30, 60, 3, 2.0);
             }
             Arte.dibujarJefe(ctx, 500, -400, true, 400, 1000, 7, 2.0);
+            Arte.dibujarDestelloZona(ctx, -500, -470, '#2dd4c5', 14, 2.0);
             Arte.dibujarIndicadorJefe(ctx, 330, 460, 0, 0, 500, -400, true, 0.78, 100, 2.0);
-            Arte.dibujarMinimapa(ctx, 330, 460, 1150, { x: 0, y: 0 }, new Map(), new Map(), { x: 500, y: -400, dorado: true }, true, 100, 2.0);
+            Arte.dibujarIndicadorDestello(ctx, 330, 460, 0, 0, -500, -470, '#2dd4c5', 0.78, 100, 2.0);
+            Arte.dibujarMinimapa(ctx, 330, 460, 1150, { x: 0, y: 0 }, new Map(), new Map(), { x: 500, y: -400, dorado: true }, true, 100, 2.0, { x: -500, y: -470 });
             Arte.dibujarJoystick(ctx, { activo: true, origenX: 80, origenY: 320, puntaX: 110, puntaY: 310, radio: 52 });
         });
     });
@@ -965,5 +976,373 @@ describe("dirección del visitante detrás de Cloudflare", () => {
         assert.equal(extraerIpCliente(pedido("127.0.0.1", { ...comun, "cf-connecting-ip": "190.1.2.3" })), "190.1.2.3");
         assert.equal(extraerIpCliente(pedido("127.0.0.1", { ...comun, "cf-connecting-ip": "basura" })), "10.0.1.1");
         assert.equal(extraerIpCliente(pedido("8.8.8.8", { "cf-connecting-ip": "190.1.2.3" })), "8.8.8.8");
+    });
+});
+
+describe('Primeros 10 minutos y días 2-7: equilibrio, Destello de Zona y progresión', () => {
+    it('acumula bonos fraccionarios en cristales (Bosque Brisa, Explorador, Estrellita y Fénix)', () => {
+        const dir = carpetaTemporal();
+        try {
+            // 2026-12-26 pertenece a W52 (evento energia_total, sin bono extra de cristales)
+            const ahora = Date.parse('2026-12-26T18:00:00Z');
+            const almacen = new AlmacenJuego({ carpeta: dir });
+            const { cuenta } = almacen.crearCuenta('Fraccion', ahora);
+            const mundo = new MundoJuego(almacen, { ahoraMs: ahora, rng: () => 0.5 });
+            const j = mundo.unirJugador(cuenta, ahora);
+
+            // En Bosque Brisa (+20% chispas), 5 cristales chicos (1 chispa c/u) deben rendir 6 chispas
+            mundo.monstruos.clear();
+            mundo.cristales.clear();
+            j.x = -500;
+            j.y = -470;
+            j.inmuneHasta = 0;
+
+            // Primer cristal dispara el logro primer_cristal; medimos los 5 siguientes
+            mundo.cristales.set(5000, { id: 5000, tipo: 0, x: -500, y: -470, xp: 6, chispas: 1, expiraMs: ahora + 90000 });
+            mundo.tick(50, ahora + 50);
+            j.fracChispas = 0;
+            const chAntes = cuenta.chispas;
+            for (let i = 1; i <= 5; i++) {
+                mundo.cristales.set(5000 + i, { id: 5000 + i, tipo: 0, x: -500, y: -470, xp: 6, chispas: 1, expiraMs: ahora + 90000 });
+                mundo.tick(50, ahora + 50 + i * 50);
+            }
+            assert.equal(cuenta.chispas - chAntes, 6, '5 cristales de 1 chispa con +20% deben entregar 6 chispas exactas');
+
+            // Estrellita (+6% XP) sobre 10 cristales chicos (6 XP c/u = 60 base -> +3 XP extra, sin disparar misión diaria)
+            cuenta.desbloqueados.mascota.push('estrella');
+            cuenta.equipado.mascota = 'estrella';
+            j.x = 0;
+            j.y = 0;
+            j.fracXp = 0;
+            const xpAntes = cuenta.xpTotal;
+            for (let i = 1; i <= 10; i++) {
+                mundo.cristales.set(6000 + i, { id: 6000 + i, tipo: 0, x: 0, y: 0, xp: 6, chispas: 1, expiraMs: ahora + 90000 });
+                mundo.tick(50, ahora + 400 + i * 50);
+            }
+            assert.equal(cuenta.xpTotal - xpAntes, 63, 'Estrellita (+6% XP) debe reflejarse en cristales chicos');
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it('desbloquea automáticamente aspectos por nivel (incluyendo ambos del nivel 4) y expone atributos base', () => {
+        const dir = carpetaTemporal();
+        try {
+            const ahora = Date.parse('2026-12-26T18:00:00Z');
+            const almacen = new AlmacenJuego({ carpeta: dir });
+            const { cuenta } = almacen.crearCuenta('Progresa', ahora);
+            const mundo = new MundoJuego(almacen, { ahoraMs: ahora, rng: () => 0.5 });
+            const j = mundo.unirJugador(cuenta, ahora);
+
+            // Subir a nivel 4 de golpe (85 + 155 + 240 = 480 XP)
+            mundo.limpiarEventos();
+            mundo._otorgarRecompensa(cuenta, j, 490, 0, ahora + 50, { esJuego: false });
+            assert.equal(cuenta.nivel, 4);
+            assert.equal(cuenta.desbloqueados.sombrero.includes('antena'), true, 'Nv. 2 desbloquea Antena Estelar');
+            assert.equal(cuenta.desbloqueados.color.includes('menta'), true, 'Nv. 3 desbloquea Menta Andina');
+            assert.equal(cuenta.desbloqueados.aura.includes('chispas'), true, 'Nv. 4 desbloquea Chispas Naranja');
+            assert.equal(cuenta.desbloqueados.mascota.includes('cubo'), true, 'Nv. 4 desbloquea Cubo Píxel');
+
+            const evLv4 = mundo.eventos.find((e) => e.tipo === 'lv' && e.lv === 4);
+            assert.ok(evLv4 && Array.isArray(evLv4.nuevos) && evLv4.nuevos.length === 2, 'evento de nivel 4 lista ambos desbloqueos');
+
+            const vista = almacen.vistaPublicaPerfil(cuenta, ahora + 50);
+            assert.ok(vista.atributos && vista.atributos.danio === ATAQUE_DANIO_BASE && vista.atributos.maxHp === HP_BASE);
+            assert.equal(catalogoPublico().logros.every((l) => typeof l.campo === 'string' && l.campo.length > 0), true);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it('ejecuta Destello de Zona entre jefes (gemas, Prisma, curación, paquete dz, logro y pausa ante jefe)', () => {
+        const dir = carpetaTemporal();
+        try {
+            const ahora = Date.parse('2026-12-26T18:00:00Z');
+            const almacen = new AlmacenJuego({ carpeta: dir });
+            const { cuenta } = almacen.crearCuenta('CazaDestello', ahora);
+            const mundo = new MundoJuego(almacen, { ahoraMs: ahora, rng: () => 0.25 });
+            const j = mundo.unirJugador(cuenta, ahora);
+            mundo.monstruos.clear();
+            mundo.cristales.clear();
+
+            const d1 = mundo.generarDestello(ahora + 100, 'bosque');
+            assert.equal(d1.zona.id, 'bosque');
+            assert.ok(mundo.cristales.size >= 3, 'suelta cristales especiales al aparecer');
+            assert.equal([...mundo.monstruos.values()].some((m) => m.tipo === 'prisma'), true, 'genera un Prisma Travieso');
+
+            // El jugador entra a la zona del Destello herido -> registra participacion y recibe curacion en pulso
+            j.x = d1.x;
+            j.y = d1.y;
+            j.hp = 60;
+            j.inmuneHasta = 0;
+            mundo.tick(50, ahora + 200);
+            assert.equal(cuenta.stats.destellos, 1);
+
+            const paq = mundo.generarPaquetePara(cuenta.id, ahora + 200).paquete;
+            assert.ok(Array.isArray(paq.dz) && paq.dz[0] === d1.zona.idx, 'paquete incluye coordenadas del Destello');
+
+            const cristAntesPulso = mundo.cristales.size;
+            mundo.tick(50, ahora + 100 + DESTELLO_PULSO_MS + 50);
+            assert.ok(j.hp > 60, 'el pulso del Destello cura suavemente a quienes están dentro');
+            assert.ok(mundo.cristales.size >= cristAntesPulso, 'el pulso suelta nuevas gemas');
+
+            // Al terminar duracion, se apaga y el siguiente no repite la misma zona
+            mundo.tick(50, ahora + 100 + DESTELLO_DURACION_MS + 50);
+            assert.equal(mundo.destello, null);
+            const d2 = mundo.generarDestello(ahora + 30000);
+            assert.notEqual(d2.zona.id, 'bosque', 'no repite la misma zona seguida');
+
+            // Si aparece un jefe, el Destello cede el protagonismo
+            mundo.generarJefe(ahora + 31000);
+            assert.equal(mundo.destello, null, 'al aparecer el Jefe se limpia el Destello activo');
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it('equilibra la vida del jefe (solo vs grupo), avisa 10s antes y premia logros de días 2-7', () => {
+        const dir = carpetaTemporal();
+        try {
+            const base = Date.parse('2026-12-10T16:00:00Z');
+            const diaMs = 86400 * 1000;
+            const almacen = new AlmacenJuego({ carpeta: dir });
+            const { cuenta, token } = almacen.crearCuenta('Fiel', base);
+
+            // Al volver el dia 3, el logro racha_3 se desbloquea de inmediato al entrar al mundo
+            almacen.autenticarToken(token, base + diaMs);
+            almacen.autenticarToken(token, base + 2 * diaMs);
+            const mundo = new MundoJuego(almacen, { ahoraMs: base + 2 * diaMs, rng: () => 0.5 });
+            const j = mundo.unirJugador(cuenta, base + 2 * diaMs);
+            assert.equal(cuenta.logros.includes('racha_3'), true, 'desbloquea logro Constante al entrar en día 3');
+
+            // Aviso previo 10s antes del jefe (una sola vez)
+            const tJefe = base + 2 * diaMs + 50000;
+            mundo.proximoJefeMs = tJefe;
+            j.avisos.length = 0;
+            mundo.tick(50, tJefe - 9000);
+            mundo.tick(50, tJefe - 8000);
+            const avisos10s = j.avisos.filter((a) => a.includes('10s'));
+            assert.equal(avisos10s.length, 1, 'envía exactamente un aviso 10s antes del jefe');
+
+            // Vida del jefe equilibrada: mas accesible en solitario, escala mejor en grupo
+            const jefeSolo = mundo.generarJefe(tJefe);
+            assert.equal(jefeSolo.maxHp, JEFE_CONFIG.hpBase + JEFE_CONFIG.hpPorJugador);
+            assert.ok(jefeSolo.maxHp <= 1000, 'jefe en solitario no es una esponja lenta');
+
+            // Explorar las 5 zonas desbloquea Viajero del Valle
+            const coordsZonas = [[-500, -470], [500, -470], [-500, 470], [500, 470]];
+            let tMov = tJefe + 100;
+            for (const [zx, zy] of coordsZonas) {
+                j.x = zx;
+                j.y = zy;
+                tMov += 50;
+                mundo.tick(50, tMov);
+            }
+            assert.equal(cuenta.stats.zonasVistas.length, 5);
+            assert.equal(cuenta.logros.includes('viajero_valle'), true, 'explorar las 5 zonas desbloquea Viajero del Valle');
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+});
+
+describe('Diversión, cooperativo y días 2-7: mejoras de equilibrio y feedback', () => {
+    it('comparte crédito cooperativo en monstruos y Prismas y suma combos ×3/×6 sin reiniciar racha', () => {
+        const dir = carpetaTemporal();
+        try {
+            const ahora = Date.parse('2026-12-26T18:00:00Z');
+            const almacen = new AlmacenJuego({ carpeta: dir });
+            const cA = almacen.crearCuenta('AliadoA', ahora).cuenta;
+            const cB = almacen.crearCuenta('AliadoB', ahora).cuenta;
+            const cLejos = almacen.crearCuenta('RoceDebil', ahora).cuenta;
+            const mundo = new MundoJuego(almacen, { ahoraMs: ahora, rng: () => 0.5 });
+
+            const jA = mundo.unirJugador(cA, ahora);
+            const jB = mundo.unirJugador(cB, ahora);
+            const jLejos = mundo.unirJugador(cLejos, ahora);
+            jA.x = 0; jA.y = 0;
+            jB.x = 40; jB.y = 0;
+            jLejos.x = 80; jLejos.y = 0;
+            mundo.monstruos.clear();
+            mundo.cristales.clear();
+
+            // Un Prisma compartido acredita a quienes aportan >=20% de daño, sin premiar roces mínimos
+            const prisma = mundo._crearMonstruo('prisma', 60, 0, ahora);
+            mundo._danarMonstruo(prisma, 5, cLejos, jLejos, ahora + 50, false);
+            mundo._danarMonstruo(prisma, 30, cA, jA, ahora + 100, false);
+            mundo._danarMonstruo(prisma, 40, cB, jB, ahora + 150, false);
+
+            assert.equal(cB.stats.prismas, 1, 'quien remata al Prisma cobra crédito');
+            assert.equal(cA.stats.prismas, 1, 'quien colabora con daño suficiente también cobra el Prisma');
+            assert.equal(cA.stats.monstruos, 1);
+            assert.ok(cA.xpTotal > 0 && cA.chispas > 20);
+            assert.equal(cLejos.stats.prismas, 0, 'un golpe mínimo no cobra asistencia');
+
+            // Ventana de combo de 7.5s y misión de combos ×3 cuenta en ×3 y ×6 sin obligar a romper combo
+            jB.combo = 0;
+            jB.ultimoKillMs = 0;
+            cB.diario.progreso.combo3 = 0;
+            const pasoMs = COMBO_VENTANA_MS - 500;
+            for (let i = 0; i < 6; i++) {
+                const tKill = ahora + 1000 + i * pasoMs;
+                const m = mundo._crearMonstruo('brumita', 50, 0, tKill);
+                mundo._danarMonstruo(m, 50, cB, jB, tKill, true);
+            }
+            assert.equal(jB.combo, 6, 'el combo se mantiene dentro de la ventana de 7.5s');
+            assert.equal(cB.diario.progreso.combo3, 2, 'encadenar hasta ×6 suma 2 avances de combo ×3');
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it('recompensa la llegada al Destello de Zona una sola vez por jugador con evento privado dzin', () => {
+        const dir = carpetaTemporal();
+        try {
+            const ahora = Date.parse('2026-12-26T18:00:00Z');
+            const almacen = new AlmacenJuego({ carpeta: dir });
+            const c1 = almacen.crearCuenta('Primero', ahora).cuenta;
+            const c2 = almacen.crearCuenta('Segundo', ahora).cuenta;
+            const mundo = new MundoJuego(almacen, { ahoraMs: ahora, rng: () => 0.5 });
+
+            const j1 = mundo.unirJugador(c1, ahora);
+            const j2 = mundo.unirJugador(c2, ahora);
+            const d = mundo.generarDestello(ahora + 100, 'forja');
+            mundo.cristales.clear();
+            mundo.monstruos.clear();
+
+            j1.x = d.x; j1.y = d.y;
+            j2.x = 0; j2.y = 0;
+            const xpAntes = c1.xpTotal;
+            const chAntes = c1.chispas;
+
+            mundo.limpiarEventos();
+            mundo.tick(50, ahora + 200);
+            assert.equal(c1.stats.destellos, 1);
+            assert.equal(c1.xpTotal - xpAntes, DESTELLO_LLEGADA_XP);
+            assert.equal(c1.chispas - chAntes, DESTELLO_LLEGADA_CHISPAS);
+
+            const paq1 = mundo.generarPaquetePara(c1.id, ahora + 200).paquete;
+            const paq2 = mundo.generarPaquetePara(c2.id, ahora + 200).paquete;
+            assert.equal(
+                (paq1.ev || []).some((e) => e.tipo === 'dzin' && e.xp === DESTELLO_LLEGADA_XP && e.ch === DESTELLO_LLEGADA_CHISPAS),
+                true,
+                'el jugador que llega recibe su evento dzin'
+            );
+            assert.equal((paq2.ev || []).some((e) => e.tipo === 'dzin'), false, 'dzin no se difunde a otros jugadores');
+
+            // Permanecer en el Destello no duplica el bono de llegada
+            mundo.tick(50, ahora + 300);
+            assert.equal(c1.stats.destellos, 1);
+            assert.equal(c1.chispas - chAntes, DESTELLO_LLEGADA_CHISPAS);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it('escala el jefe solo con activos, pausa su reloj en tutorial, reaparece lejos del jefe y emite jwin', () => {
+        const dir = carpetaTemporal();
+        try {
+            const ahora = Date.parse('2026-12-26T18:00:00Z');
+            const almacen = new AlmacenJuego({ carpeta: dir });
+            const cAct = almacen.crearCuenta('Activo', ahora).cuenta;
+            const cPau = almacen.crearCuenta('Pausado', ahora).cuenta;
+            const cAfk = almacen.crearCuenta('Inactivo', ahora).cuenta;
+            const mundo = new MundoJuego(almacen, { ahoraMs: ahora, rng: () => 0.5 });
+
+            const jAct = mundo.unirJugador(cAct, ahora);
+            mundo.unirJugador(cPau, ahora);
+            mundo.unirJugador(cAfk, ahora);
+            mundo.establecerPausa(cPau.id, true, ahora);
+            mundo.monstruos.clear();
+            mundo.cristales.clear();
+
+            const t = ahora + AFK_INACTIVO_MS + 2000;
+            mundo.proximoJefeMs = t + 60000;
+            jAct.ultimaActividadMs = t;
+            mundo.tick(50, t);
+
+            // Solo 1 jugador activo (los otros 2 están pausado/AFK): vida del jefe no se infla
+            const jefe = mundo.generarJefe(t + 50);
+            assert.equal(jefe.maxHp, JEFE_CONFIG.hpBase + JEFE_CONFIG.hpPorJugador);
+
+            // Al reaparecer con jefe vivo, aparece lejos del jefe
+            jefe.x = 160;
+            jefe.y = 0;
+            jAct.hp = 0;
+            jAct.muertoHasta = t + 100;
+            mundo.tick(50, t + 150);
+            assert.equal(jAct.muertoHasta, 0);
+            assert.ok(Math.hypot(jAct.x - jefe.x, jAct.y - jefe.y) >= 220, 'reaparece fuera del cuerpo del jefe');
+
+            // Al derrotar el jefe, el participante recibe evento privado jwin
+            mundo.limpiarEventos();
+            jefe.hp = 40;
+            mundo._danarJefe(60, cAct, jAct, t + 200, true);
+            const paqAct = mundo.generarPaquetePara(cAct.id, t + 200).paquete;
+            const paqPau = mundo.generarPaquetePara(cPau.id, t + 200).paquete;
+            assert.equal((paqAct.ev || []).some((e) => e.tipo === 'jwin' && e.xp > 0 && e.ch > 0), true);
+            assert.equal((paqPau.ev || []).some((e) => e.tipo === 'jwin'), false);
+
+            // Con todos pausados (ej. leyendo el tutorial en solitario), el reloj del jefe no avanza
+            const mundoSolo = new MundoJuego(almacen, { ahoraMs: t, rng: () => 0.5 });
+            mundoSolo.unirJugador(cPau, t);
+            mundoSolo.establecerPausa(cPau.id, true, t);
+            const jefeAntes = mundoSolo.proximoJefeMs;
+            mundoSolo.tick(50, t + 50);
+            assert.equal(mundoSolo.proximoJefeMs, jefeAntes + 50);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it('notifica racha al cruzar 00:00 BO conectado, mantiene XP creciente, ajusta día 7+ y encadena logros', () => {
+        const dir = carpetaTemporal();
+        try {
+            // Curva de XP de racha siempre creciente de día 1 a día 7
+            for (let i = 1; i < RACHA_RECOMPENSAS.length; i++) {
+                assert.ok(
+                    RACHA_RECOMPENSAS[i].xp >= RACHA_RECOMPENSAS[i - 1].xp,
+                    `XP del día ${i + 1} no debe bajar respecto al día ${i}`
+                );
+            }
+
+            const antesMedianoche = Date.parse('2026-12-21T03:55:00Z'); // 23:55 BO del 2026-12-20
+            const despuesMedianoche = Date.parse('2026-12-21T04:05:00Z'); // 00:05 BO del 2026-12-21
+            const almacen = new AlmacenJuego({ carpeta: dir });
+            const { cuenta } = almacen.crearCuenta('Nocturno', antesMedianoche);
+            const mundo = new MundoJuego(almacen, { ahoraMs: antesMedianoche, rng: () => 0.5 });
+            const j = mundo.unirJugador(cuenta, antesMedianoche);
+
+            // Al cruzar medianoche BO jugando, sube racha y emite evento de celebración rc
+            mundo.limpiarEventos();
+            mundo._otorgarRecompensa(cuenta, j, 10, 2, despuesMedianoche, { esJuego: false });
+            assert.equal(cuenta.racha.actual, 2);
+            assert.equal(mundo.eventos.some((e) => e.tipo === 'rc' && e.pid === cuenta.id && e.d === 2), true);
+
+            // En día 7 con Aura Solar ya desbloqueada, siguienteRachaCuenta no vuelve a prometer el cosmético
+            cuenta.racha.actual = 7;
+            cuenta.desbloqueados.aura.push('solar');
+            const sig = siguienteRachaCuenta(cuenta);
+            assert.equal(sig.etiqueta.includes('Aura Solar'), false);
+            assert.equal(sig.etiqueta.includes('+100 ✨'), true);
+
+            // Subir a nivel 10 al completar una misión diaria desbloquea inmediatamente el logro nivel_10
+            cuenta.nivel = 9;
+            cuenta.xp = xpParaSiguienteNivel(9) - 5;
+            cuenta.logros = cuenta.logros.filter((id) => id !== 'nivel_10');
+            const m0 = misionesDelDia(claveDiaBolivia(despuesMedianoche))[0];
+            mundo._progresoDiario(cuenta, j, m0.campo, m0.meta, despuesMedianoche, true);
+            assert.ok(cuenta.nivel >= 10);
+            assert.equal(cuenta.logros.includes('nivel_10'), true, 'nivel_10 debe desbloquearse al subir desde misión');
+
+            // Onda Chispa de Guardián emite radio de curación ampliado (rc > 220)
+            cuenta.estilo = null;
+            assert.equal(mundo.elegirEstilo(cuenta.id, 'guardian', despuesMedianoche + 100).ok, true);
+            mundo.limpiarEventos();
+            assert.equal(mundo.usarHabilidad(cuenta.id, 'nova', despuesMedianoche + 200).ok, true);
+            assert.equal(mundo.eventos.some((e) => e.tipo === 'n' && e.rc > 220), true);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
     });
 });

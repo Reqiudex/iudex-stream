@@ -9,7 +9,7 @@ const {
     MAX_CONEXIONES_IP,
     MAX_PAYLOAD_BYTES,
     catalogoPublico,
-    recompensaRacha,
+    siguienteRachaCuenta,
 } = require('./constantes');
 const { leerEstadoStudio, rutaArchivoStudio } = require('./bolivia');
 const { validarApodo, apodoAleatorio } = require('./filtro');
@@ -173,7 +173,7 @@ function completarEntrada(ws, sesion, cuenta, extras = {}) {
     if (extras.token) bienvenida.token = extras.token;
     if (extras.codigoRecuperacion) bienvenida.codigoRecuperacion = extras.codigoRecuperacion;
     if (extras.bonoRacha) {
-        const manana = recompensaRacha(Math.min(7, cuenta.racha.actual + 1));
+        const manana = siguienteRachaCuenta(cuenta);
         const partes = [`¡Racha ${cuenta.racha.actual}d! +${extras.bonoRacha} ✨`];
         if (extras.bonoRachaXp) partes.push(`+${extras.bonoRachaXp} XP`);
         if (extras.aspectoRacha) partes.push(extras.aspectoRacha);

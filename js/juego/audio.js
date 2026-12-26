@@ -341,6 +341,17 @@
             case 'compra':
                 tono(c, 'triangle', 740, 1110, 0.12, 0.055);
                 break;
+            case 'destello':
+                if (!permitido('destello', 800)) return;
+                tono(c, 'sine', 659, 659, 0.11, 0.05, 0);
+                tono(c, 'triangle', 880, 880, 0.12, 0.055, 0.08);
+                tono(c, 'sine', 1318, 1318, 0.22, 0.055, 0.16);
+                break;
+            case 'ko':
+                if (!permitido('ko', 400)) return;
+                tono(c, 'triangle', 240, 115, 0.24, 0.06, 0);
+                tono(c, 'sine', 160, 82, 0.26, 0.045, 0.12);
+                break;
             default:
                 break;
         }

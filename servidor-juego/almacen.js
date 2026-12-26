@@ -7,11 +7,15 @@ const {
     MEJORAS,
     ESTILOS,
     ASPECTOS,
+    ZONAS_LISTA,
     MISIONES_PLANTILLAS,
     COFRE_DIARIO,
     xpParaSiguienteNivel,
     recompensaNivelChispas,
     recompensaRacha,
+    siguienteRachaCuenta,
+    sincronizarDesbloqueosProgreso,
+    atributosBaseCuenta,
     eventoSemanalParaSemana,
 } = require('./constantes');
 const {
@@ -69,6 +73,7 @@ const ASPECTOS_IDS_VALIDOS = {};
 for (const [cat, lista] of Object.entries(ASPECTOS)) {
     ASPECTOS_IDS_VALIDOS[cat] = new Set(lista.map((a) => a.id));
 }
+const ZONAS_IDS_VALIDAS = new Set(ZONAS_LISTA.map((z) => z.id));
 
 function progresoDiarioVacio() {
     return {
@@ -78,6 +83,9 @@ function progresoDiarioVacio() {
         jefeGolpes: 0,
         xp: 0,
         emotes: 0,
+        zonas: 0,
+        combo3: 0,
+        cristalesEspeciales: 0,
     };
 }
 
@@ -249,7 +257,7 @@ class AlmacenJuego {
                 }
             }
         }
-        return {
+        const cuentaSaneada = {
             id: Math.floor(Number(c.id)),
             apodo: sanearApodoAlmacenado(c.apodo),
             tokenHash: String(c.tokenHash),
@@ -270,6 +278,12 @@ class AlmacenJuego {
                 jefesDorados: Math.max(0, Math.floor(Number(c.stats?.jefesDorados) || 0)),
                 curaciones: Math.max(0, Math.floor(Number(c.stats?.curaciones) || 0)),
                 killsEquipo: Math.max(0, Math.floor(Number(c.stats?.killsEquipo) || 0)),
+                mejorCombo: Math.max(0, Math.floor(Number(c.stats?.mejorCombo) || 0)),
+                destellos: Math.max(0, Math.floor(Number(c.stats?.destellos) || 0)),
+                cofresDiarios: Math.max(0, Math.floor(Number(c.stats?.cofresDiarios) || 0)),
+                zonasVistas: Array.isArray(c.stats?.zonasVistas)
+                    ? [...new Set(c.stats.zonasVistas.filter((z) => typeof z === 'string' && ZONAS_IDS_VALIDAS.has(z)))]
+                    : [],
             },
             logros: Array.isArray(c.logros) ? [...new Set(c.logros.filter((x) => typeof x === 'string'))] : [],
             racha: {
@@ -282,6 +296,9 @@ class AlmacenJuego {
                 progreso: progresoSaneado,
                 reclamadas: Array.isArray(c.diario?.reclamadas) ? [...new Set(c.diario.reclamadas.filter((x) => typeof x === 'string'))] : [],
                 cofreReclamado: Boolean(c.diario?.cofreReclamado),
+                zonasHoy: Array.isArray(c.diario?.zonasHoy)
+                    ? [...new Set(c.diario.zonasHoy.filter((z) => typeof z === 'string' && ZONAS_IDS_VALIDAS.has(z)))]
+                    : [],
             },
             semanal: {
                 semana: String(c.semanal?.semana || ''),
@@ -290,6 +307,8 @@ class AlmacenJuego {
             creadoEn: Number(c.creadoEn) || Date.now(),
             ultimoEn: Number(c.ultimoEn) || Date.now(),
         };
+        sincronizarDesbloqueosProgreso(cuentaSaneada, true);
+        return cuentaSaneada;
     }
 
     marcarSucio() {
@@ -600,6 +619,7 @@ class AlmacenJuego {
                     cuenta.nivel += 1;
                     cuenta.chispas += recompensaNivelChispas(cuenta.nivel);
                 }
+                sincronizarDesbloqueosProgreso(cuenta, false);
             }
 
             if (rec.aspecto) {
@@ -620,6 +640,7 @@ class AlmacenJuego {
                 progreso: progresoDiarioVacio(),
                 reclamadas: [],
                 cofreReclamado: false,
+                zonasHoy: [],
             };
             this.marcarSucio();
         }
@@ -704,7 +725,6 @@ class AlmacenJuego {
             chispas: m.chispas,
         }));
         const completadas = misiones.filter((m) => m.completada).length;
-        const proxDia = Math.min(7, cuenta.racha.actual + 1);
 
         return {
             id: cuenta.id,
@@ -715,6 +735,7 @@ class AlmacenJuego {
             xpTotal: cuenta.xpTotal,
             chispas: cuenta.chispas,
             estilo: cuenta.estilo || null,
+            atributos: atributosBaseCuenta(cuenta),
             mejoras: { ...cuenta.mejoras },
             equipado: { ...cuenta.equipado },
             desbloqueados: {
@@ -723,10 +744,14 @@ class AlmacenJuego {
                 aura: [...cuenta.desbloqueados.aura],
                 mascota: [...cuenta.desbloqueados.mascota],
             },
-            stats: { ...cuenta.stats },
+            stats: {
+                ...cuenta.stats,
+                zonasVistas: [...(cuenta.stats.zonasVistas || [])],
+                zonasExploradas: (cuenta.stats.zonasVistas || []).length,
+            },
             logros: [...cuenta.logros],
             racha: { ...cuenta.racha },
-            siguienteRacha: recompensaRacha(proxDia),
+            siguienteRacha: siguienteRachaCuenta(cuenta),
             misiones,
             cofreDiario: {
                 reclamado: Boolean(cuenta.diario.cofreReclamado),

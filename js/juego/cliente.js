@@ -43,6 +43,7 @@
     const elXpBarra = document.getElementById('hudXpBarra');
     const elXpTexto = document.getElementById('hudXpTexto');
     const elChispas = document.getElementById('hudChispas');
+    const btnHudChispas = document.getElementById('btnHudChispas');
     const elJefeEspera = document.getElementById('hudJefeEspera');
     const elJefeReloj = document.getElementById('hudJefeReloj');
     const elJefeBarraCaja = document.getElementById('hudJefeBarraCaja');
@@ -62,6 +63,7 @@
     const elCelebracionSub = document.getElementById('celebracionSub');
 
     const elAvisos = document.getElementById('juegoAvisos');
+    const elPistaInicio = document.getElementById('hudPistaInicio');
 
     const elEmotesCaja = document.getElementById('hudEmotesCaja');
     const btnEmotesAbrir = document.getElementById('btnEmotesAbrir');
@@ -90,6 +92,9 @@
 
     const previewEntrada = document.getElementById('previewEntrada');
     const previewAspecto = document.getElementById('previewAspecto');
+    const elPreviewNota = document.getElementById('previewAspectoNota');
+    const elResumenAspectos = document.getElementById('resumenAspectos');
+    const elResumenLogros = document.getElementById('resumenLogros');
 
     // Estado de red y del mundo
     let ws = null;
@@ -137,8 +142,24 @@
     const particulas = []; // chispas y confeti locales (acotadas a 90)
     let jefe = null;
     let jefeAnteriorActivo = false;
+    let jefeAnteriorFuria = false;
+    let destello = null;
+    let destelloAnteriorZona = -1;
+    let tutorialAbierto = false;
+    let avisoTrasTutorial = '';
+    const colaCelebraciones = [];
+    let pistaInicioActiva = false;
+    let origenPistaListo = false;
+    let origenPistaX = 0;
+    let origenPistaY = 0;
+    let objetivoTabAccion = '';
+    let previewAspectoTemp = null;
+    let afkAvisado = false;
     let danoFlashHasta = 0;
     let zonaAnteriorIdx = -1;
+    let ultimoAvisoZonaMs = 0;
+    let prevCd1 = 0;
+    let prevCd2 = 0;
 
     // Controles (teclado + joystick tactil)
     const teclas = new Set();
@@ -148,7 +169,7 @@
     let ultDy = 0;
 
     // Bucle y tamano
-    let enPantalla = true;
+    let enPantalla = false;
     let animId = 0;
     let ultimoFrameMs = 0;
     let anchoLogico = 900;
@@ -203,6 +224,10 @@
         yo.aliadosCerca = 0;
         yo.zonaIdx = 0;
         zonaAnteriorIdx = -1;
+        ultimoAvisoZonaMs = 0;
+        afkAvisado = false;
+        prevCd1 = 0;
+        prevCd2 = 0;
         remotos.clear();
         monstruos.clear();
         cristales.clear();
@@ -213,6 +238,20 @@
         particulas.length = 0;
         jefe = null;
         jefeAnteriorActivo = false;
+        jefeAnteriorFuria = false;
+        destello = null;
+        destelloAnteriorZona = -1;
+        avisoTrasTutorial = '';
+        colaCelebraciones.length = 0;
+        if (timerCelebracion) {
+            clearTimeout(timerCelebracion);
+            timerCelebracion = null;
+        }
+        if (elCelebracion) elCelebracion.hidden = true;
+        pistaInicioActiva = false;
+        origenPistaListo = false;
+        if (elPistaInicio) elPistaInicio.hidden = true;
+        previewAspectoTemp = null;
         danoFlashHasta = 0;
         ultDx = 0;
         ultDy = 0;
@@ -250,16 +289,34 @@
         setTimeout(quitar, 2750);
     }
 
-    function mostrarCelebracion(titulo, sub) {
-        if (!elCelebracion) return;
-        if (elCelebracionTitulo) elCelebracionTitulo.textContent = textoSeguro(titulo, 64);
-        if (elCelebracionSub) elCelebracionSub.textContent = textoSeguro(sub, 96);
+    function estaEscenarioVisible() {
+        if (expandido) return true;
+        const rect = escenario.getBoundingClientRect();
+        return rect.height > 0 && rect.bottom > 24 && rect.top < window.innerHeight - 24;
+    }
+
+    function drenarCelebraciones() {
+        if (timerCelebracion || !colaCelebraciones.length || !elCelebracion) return;
+        if (document.hidden || tutorialAbierto || (!enPantalla && !expandido)) return;
+        const sig = colaCelebraciones.shift();
+        if (!sig) return;
+        if (sig.sonido) AudioFx.tocar(sig.sonido);
+        if (elCelebracionTitulo) elCelebracionTitulo.textContent = textoSeguro(sig.titulo, 64);
+        if (elCelebracionSub) elCelebracionSub.textContent = textoSeguro(sig.sub, 96);
         elCelebracion.hidden = false;
-        if (timerCelebracion) clearTimeout(timerCelebracion);
+        const dur = colaCelebraciones.length > 0 ? 1850 : 2300;
         timerCelebracion = setTimeout(() => {
             timerCelebracion = null;
             if (elCelebracion) elCelebracion.hidden = true;
-        }, 2300);
+            drenarCelebraciones();
+        }, dur);
+    }
+
+    function mostrarCelebracion(titulo, sub, sonido = '') {
+        if (!elCelebracion) return;
+        if (colaCelebraciones.length >= 3) colaCelebraciones.shift();
+        colaCelebraciones.push({ titulo, sub, sonido });
+        drenarCelebraciones();
     }
 
     function mostrarEstadoConexion(visible, titulo, detalle) {
@@ -323,10 +380,11 @@
         } else if (!expandido && document.fullscreenElement && document.exitFullscreen) {
             document.exitFullscreen().catch(() => {});
         }
-        if (expandido && autenticado && !document.hidden) {
+        if (expandido && autenticado && !document.hidden && !tutorialAbierto) {
             enviar({ t: 'pausa', v: false });
             AudioFx.pausarMusica(false);
             iniciarBucle();
+            drenarCelebraciones();
         }
         setTimeout(() => {
             ajustarTamanoCanvas();
@@ -351,17 +409,39 @@
         }
     });
 
-    // --- Tutorial de 10 segundos ---
+    // --- Tutorial de 10 segundos (pausa al jugador para que nunca reciba dano mientras lee) ---
     function abrirTutorial() {
+        tutorialAbierto = true;
         if (elTutorial) elTutorial.hidden = false;
+        if (elPistaInicio) elPistaInicio.hidden = true;
+        if (autenticado) {
+            teclas.clear();
+            soltarJoystick(null);
+            enviar({ t: 'pausa', v: true });
+        }
     }
 
     function cerrarTutorial() {
+        tutorialAbierto = false;
         if (elTutorial) elTutorial.hidden = true;
         try {
             localStorage.setItem(CLAVE_TUTORIAL, '1');
         } catch {
             // Sin almacenamiento.
+        }
+        if (pistaInicioActiva && elPistaInicio) {
+            elPistaInicio.hidden = false;
+        }
+        if (avisoTrasTutorial) {
+            const pend = avisoTrasTutorial;
+            avisoTrasTutorial = '';
+            mostrarAvisoFlotante(pend);
+        }
+        if (autenticado && !document.hidden && (enPantalla || expandido)) {
+            enviar({ t: 'pausa', v: false });
+            AudioFx.pausarMusica(false);
+            iniciarBucle();
+            drenarCelebraciones();
         }
     }
 
@@ -548,13 +628,33 @@
                 rankings = msg.rankings;
                 enVivoJuego = Boolean(msg.enVivo);
                 if (msg.token) guardarToken(msg.token);
+
+                let debeMostrarTutorial = false;
+                try {
+                    debeMostrarTutorial = localStorage.getItem(CLAVE_TUTORIAL) !== '1';
+                } catch {
+                    debeMostrarTutorial = false;
+                }
+
                 if (msg.codigoRecuperacion) {
                     ultimoCodigoMostrado = msg.codigoRecuperacion;
                     mostrarCodigoRecuperacion(msg.codigoRecuperacion);
-                    mostrarAvisoFlotante('Cuenta lista. Guarda tu código en Cuenta.');
+                    if (debeMostrarTutorial) {
+                        avisoTrasTutorial = 'Cuenta lista. Guarda tu código en Cuenta.';
+                    } else {
+                        mostrarAvisoFlotante('Cuenta lista. Guarda tu código en Cuenta.');
+                    }
                 }
-                if (msg.avisoRacha) {
-                    mostrarAvisoFlotante(msg.avisoRacha);
+
+                if (perfil && perfil.stats && perfil.stats.cristales === 0 && perfil.stats.monstruos === 0) {
+                    pistaInicioActiva = true;
+                    origenPistaListo = false;
+                    if (elPistaInicio) {
+                        const esEscritorio = Boolean(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
+                        elPistaInicio.textContent = esEscritorio
+                            ? 'Muévete con WASD o flechas · Espacio: Impulso'
+                            : 'Arrastra en cualquier parte para moverte';
+                    }
                 }
 
                 construirEmotes();
@@ -566,6 +666,7 @@
                 if (elTeclasAyuda) elTeclasAyuda.hidden = false;
                 if (errorEntrada) errorEntrada.hidden = true;
 
+                enPantalla = estaEscenarioVisible();
                 actualizarEventoSemanal();
                 actualizarHudPerfil();
                 actualizarObjetivoEnPantalla();
@@ -576,12 +677,17 @@
                 AudioFx.fijarAmbiente({ enVivo: enVivoJuego, jefe: false });
                 AudioFx.iniciarMusica();
 
-                try {
-                    if (localStorage.getItem(CLAVE_TUTORIAL) !== '1') {
-                        abrirTutorial();
-                    }
-                } catch {
-                    // Sin almacenamiento.
+                if (debeMostrarTutorial) {
+                    abrirTutorial();
+                } else {
+                    tutorialAbierto = false;
+                    if (elTutorial) elTutorial.hidden = true;
+                    if (pistaInicioActiva && elPistaInicio) elPistaInicio.hidden = false;
+                }
+
+                if (msg.avisoRacha && perfil && perfil.racha) {
+                    const d = perfil.racha.actual || 1;
+                    mostrarCelebracion(`¡RACHA DE ${d} DÍA${d === 1 ? '' : 'S'}!`, msg.avisoRacha, 'mision');
                 }
 
                 if (!enPantalla && !expandido) {
@@ -589,6 +695,7 @@
                     AudioFx.pausarMusica(true);
                 } else {
                     iniciarBucle();
+                    drenarCelebraciones();
                 }
                 break;
             }
@@ -783,9 +890,40 @@
                 jefeAnteriorActivo = true;
                 AudioFx.tocar('jefe');
             }
+            const enFuria = Boolean(jefe.flags & 2);
+            if (enFuria && !jefeAnteriorFuria) {
+                AudioFx.tocar('jefe');
+                efectos.push({ tipo: 'jn', x: jefe.x, y: jefe.y, r: 165, dorado: jefe.dorado ? 1 : 0, ini: ahora, dur: 520 });
+                emitirParticulas(jefe.x, jefe.y, 18, jefe.dorado ? ['#fde047', '#ffffff'] : ['#fb7185', '#a78bfa'], 75, 195, 520);
+            }
+            jefeAnteriorFuria = enFuria;
         } else {
             jefe = null;
             jefeAnteriorActivo = false;
+            jefeAnteriorFuria = false;
+        }
+
+        // Destello de Zona entre jefes
+        const destelloAntes = Boolean(destello);
+        const destelloSegAntes = destello ? destello.seg : -1;
+        if (Array.isArray(msg.dz)) {
+            const [zonaIdx, dx, dy, seg] = msg.dz;
+            const zInfo = catalogo && Array.isArray(catalogo.zonas) ? catalogo.zonas[zonaIdx] : null;
+            destello = {
+                zonaIdx,
+                x: dx,
+                y: dy,
+                seg,
+                nombre: zInfo ? zInfo.nombre : 'Zona',
+                color: zInfo ? zInfo.color : '#fde047',
+            };
+            if (destelloAnteriorZona !== zonaIdx) {
+                destelloAnteriorZona = zonaIdx;
+                AudioFx.tocar('destello');
+            }
+        } else {
+            destello = null;
+            destelloAnteriorZona = -1;
         }
 
         AudioFx.fijarAmbiente({ enVivo: enVivoJuego, jefe: Boolean(jefe) });
@@ -793,9 +931,9 @@
         if (Array.isArray(msg.me)) {
             actualizarHudDinamico(msg.bi || 0);
         }
-        if (jefeAntes !== Boolean(jefe)) {
+        if (jefeAntes !== Boolean(jefe) || destelloAntes !== Boolean(destello) || (destello && destello.seg !== destelloSegAntes)) {
             actualizarObjetivoEnPantalla();
-            medirHudAbajo();
+            if (jefeAntes !== Boolean(jefe)) medirHudAbajo();
         }
 
         // Eventos visuales / sonoros
@@ -833,18 +971,48 @@
                 if (esPropio) AudioFx.tocar('curar');
                 break;
             case 'mk': {
-                const pal = ev.tm === 4 ? ['#fde047', '#67e8f9', '#ffffff'] : ['#fb7185', '#a78bfa', '#fde047'];
-                emitirParticulas(ev.x, ev.y, ev.tm === 4 ? 18 : 10, pal, 50, 145, 480);
-                if (esPropio) AudioFx.tocar('muerteMonstruo', yo.combo);
+                if (!ev.as) {
+                    const pal = ev.tm === 4 ? ['#fde047', '#67e8f9', '#ffffff'] : ['#fb7185', '#a78bfa', '#fde047'];
+                    emitirParticulas(ev.x, ev.y, ev.tm === 4 ? 18 : 10, pal, 50, 145, 480);
+                }
+                if (esPropio) {
+                    if (ev.xp || ev.ch) {
+                        efectos.push({ tipo: 'mktxt', x: ev.x, y: ev.y - 10, xp: ev.xp || 0, ch: ev.ch || 0, ini: ahora, dur: 760 });
+                    }
+                    AudioFx.tocar('muerteMonstruo', yo.combo);
+                }
                 break;
             }
+            case 'ko':
+                emitirParticulas(ev.x, ev.y, 16, ['#fb7185', '#ffffff', '#ff8419'], 55, 160, 560);
+                if (esPropio) {
+                    danoFlashHasta = ahora + 340;
+                    AudioFx.tocar('ko');
+                    mostrarAvisoFlotante('¡Caíste! Reapareciendo en 3s en la Plaza…');
+                }
+                break;
+            case 'dz': {
+                const zCol = catalogo && Array.isArray(catalogo.zonas) && catalogo.zonas[ev.z]
+                    ? catalogo.zonas[ev.z].color
+                    : '#fde047';
+                efectos.push({ tipo: 'dz', x: ev.x, y: ev.y, r: Math.max(40, Number(ev.r) || 160), col: zCol, ini: ahora, dur: 650 });
+                emitirParticulas(ev.x, ev.y, 14, ['#fde047', zCol, '#ffffff'], 55, 165, 580);
+                break;
+            }
+            case 'dzin':
+                emitirParticulas(ev.x, ev.y, 14, ['#fde047', '#2dd4c5', '#ffffff'], 50, 145, 520);
+                if (esPropio) {
+                    efectos.push({ tipo: 'dztxt', x: ev.x, y: ev.y, xp: ev.xp || 0, ch: ev.ch || 0, ini: ahora, dur: 940 });
+                    AudioFx.tocar('destello');
+                }
+                break;
             case 'cb':
                 if (esPropio) {
                     efectos.push({ tipo: 'cb', x: ev.x, y: ev.y, n: ev.n, ini: ahora, dur: 820 });
                 }
                 break;
             case 'n':
-                efectos.push({ tipo: 'n', x: ev.x, y: ev.y, r: Math.max(10, Number(ev.r) || 195), ini: ahora, dur: 440 });
+                efectos.push({ tipo: 'n', x: ev.x, y: ev.y, r: Math.max(10, Number(ev.r) || 195), rc: Number(ev.rc) || 0, ini: ahora, dur: 440 });
                 emitirParticulas(ev.x, ev.y, 12, ['#2dd4c5', '#99f6e4', '#38bdf8'], 70, 170, 440);
                 if (esPropio) AudioFx.tocar('nova');
                 break;
@@ -893,15 +1061,34 @@
                 emitirParticulas(ev.x, ev.y, 28, ['#fde047', '#2dd4c5', '#ff8419', '#ffffff'], 80, 220, 760);
                 AudioFx.tocar('jefeVencido');
                 break;
+            case 'jwin':
+                if (esPropio) {
+                    const titulo = ev.dorado ? '¡COLOSO DORADO!' : '¡COLOSO VENCIDO!';
+                    const extra = ev.corona ? ' · ¡Corona y Halo!' : '';
+                    mostrarCelebracion(titulo, `+${ev.xp || 0} XP · +${ev.ch || 0} ✨${extra}`);
+                }
+                break;
+            case 'rc':
+                if (esPropio) {
+                    const d = ev.d || 1;
+                    const partes = [`+${ev.ch || 0} ✨`];
+                    if (ev.xp) partes.push(`+${ev.xp} XP`);
+                    if (ev.asp) partes.push(ev.asp);
+                    mostrarCelebracion(`¡RACHA DE ${d} DÍA${d === 1 ? '' : 'S'}!`, partes.join(' · '), 'mision');
+                }
+                break;
             case 'lv':
                 efectos.push({ tipo: 'lv', x: ev.x, y: ev.y, ini: ahora, dur: 820 });
                 emitirParticulas(ev.x, ev.y, 22, ['#fde047', '#ff8419', '#2dd4c5', '#a78bfa'], 70, 185, 720);
                 if (esPropio) {
                     AudioFx.tocar('nivel');
                     const lvNum = ev.lv || (perfil ? perfil.nivel : '');
+                    const nuevosTxt = Array.isArray(ev.nuevos) && ev.nuevos.length
+                        ? ` · Nuevo: ${ev.nuevos.join(', ')}`
+                        : '';
                     const sub = lvNum === 5
                         ? `+${ev.bono || 25} ✨ · ¡Elige tu estilo en Mejoras!`
-                        : `+${ev.bono || 17} ✨ · Vida restaurada`;
+                        : `+${ev.bono || 17} ✨${nuevosTxt || ' · Vida restaurada'}`;
                     mostrarCelebracion(`¡NIVEL ${lvNum}!`, sub);
                 }
                 break;
@@ -930,6 +1117,23 @@
     }
 
     // --- HUD y objetivo compacto en pantalla ---
+    function dibujarPreviewActual() {
+        if (!perfil) return;
+        const eq = previewAspectoTemp
+            ? { ...perfil.equipado, [previewAspectoTemp.cat]: previewAspectoTemp.id }
+            : perfil.equipado;
+        Arte.dibujarPreviewChispin(previewAspecto, eq, performance.now() / 1000);
+        if (elPreviewNota) {
+            if (previewAspectoTemp) {
+                elPreviewNota.textContent = `Vista previa: ${previewAspectoTemp.nombre}`;
+                elPreviewNota.classList.add('en-preview');
+            } else {
+                elPreviewNota.textContent = 'Tu Chispín';
+                elPreviewNota.classList.remove('en-preview');
+            }
+        }
+    }
+
     function actualizarHudPerfil() {
         if (!perfil) return;
         if (elNivel) elNivel.textContent = `Nv. ${perfil.nivel}`;
@@ -937,14 +1141,50 @@
         const xpPct = Math.max(0, Math.min(100, (perfil.xp / Math.max(1, perfil.xpSiguiente)) * 100));
         if (elXpBarra) elXpBarra.style.width = `${xpPct.toFixed(1)}%`;
         if (elXpTexto) elXpTexto.textContent = `${perfil.xp}/${perfil.xpSiguiente} XP`;
-        Arte.dibujarPreviewChispin(previewAspecto, perfil.equipado, performance.now() / 1000);
+        if (
+            previewAspectoTemp
+            && perfil.desbloqueados
+            && Array.isArray(perfil.desbloqueados[previewAspectoTemp.cat])
+            && perfil.desbloqueados[previewAspectoTemp.cat].includes(previewAspectoTemp.id)
+        ) {
+            previewAspectoTemp = null;
+        }
+        dibujarPreviewActual();
+    }
+
+    function elegirProximoLogro() {
+        if (!catalogo || !perfil || !Array.isArray(catalogo.logros)) return null;
+        let mejor = null;
+        let mejorScore = -1;
+        for (const l of catalogo.logros) {
+            if (perfil.logros.includes(l.id)) continue;
+            if (l.campo === 'jefesDorados' && !enVivoJuego) continue;
+            const meta = Math.max(1, Number(l.meta) || 1);
+            const actual = Math.min(meta, valorProgresoLogro(l));
+            const ratio = actual / meta;
+            const score = ratio + (actual > 0 ? 0.25 : 0);
+            if (score > mejorScore) {
+                mejorScore = score;
+                mejor = { logro: l, actual, meta };
+            }
+        }
+        return mejor;
+    }
+
+    function fijarAccionObjetivo(tabId) {
+        objetivoTabAccion = tabId || '';
+        if (elObjetivoTexto) {
+            elObjetivoTexto.classList.toggle('es-accionable', Boolean(objetivoTabAccion));
+            elObjetivoTexto.disabled = !objetivoTabAccion;
+        }
     }
 
     function actualizarObjetivoEnPantalla() {
         if (!elObjetivoTexto || !perfil) return;
-        elObjetivoTexto.classList.remove('es-jefe', 'es-completo', 'ocultar-movil-jefe');
+        elObjetivoTexto.classList.remove('es-jefe', 'es-completo', 'es-destello', 'ocultar-movil-jefe');
 
         if (jefe) {
+            fijarAccionObjetivo('');
             elObjetivoTexto.classList.add('es-jefe', 'ocultar-movil-jefe');
             elObjetivoTexto.textContent = jefe.dorado
                 ? 'Vence al Coloso Dorado en equipo'
@@ -952,18 +1192,39 @@
             return;
         }
 
+        if (destello) {
+            fijarAccionObjetivo('');
+            elObjetivoTexto.classList.add('es-destello');
+            elObjetivoTexto.textContent = `Destello en ${destello.nombre} (${destello.seg}s) · ¡Gemas doradas!`;
+            return;
+        }
+
         if (catalogo && perfil.nivel >= (catalogo.nivelEstilo || 5) && !perfil.estilo) {
+            fijarAccionObjetivo('mejoras');
             elObjetivoTexto.textContent = '¡Elige tu estilo Nv. 5 en Mejoras!';
             return;
         }
 
         const pendientes = (perfil.misiones || []).filter((m) => !m.completada);
         if (pendientes.length > 0) {
-            const m = pendientes[0];
+            fijarAccionObjetivo('misiones');
+            const m = pendientes.find((x) => x.id !== 'jefe_danio') || pendientes[0];
             elObjetivoTexto.textContent = `${m.titulo} ${m.actual}/${m.meta} · +${m.chispas}✨`;
-        } else {
+            return;
+        }
+
+        const proxLogro = elegirProximoLogro();
+        if (proxLogro) {
+            fijarAccionObjetivo('logros');
             elObjetivoTexto.classList.add('es-completo');
-            elObjetivoTexto.textContent = '¡Misiones de hoy listas!';
+            const { logro, actual, meta } = proxLogro;
+            elObjetivoTexto.textContent = meta > 1
+                ? `Logro: ${logro.titulo} ${actual}/${meta} · +${logro.chispas}✨`
+                : `Logro: ${logro.titulo} · +${logro.chispas}✨`;
+        } else {
+            fijarAccionObjetivo('ranking');
+            elObjetivoTexto.classList.add('es-completo');
+            elObjetivoTexto.textContent = '¡Misiones y logros al día!';
         }
     }
 
@@ -971,6 +1232,14 @@
         const hpPct = Math.max(0, Math.min(100, (yo.hp / Math.max(1, yo.mhp)) * 100));
         if (elVidaBarra) elVidaBarra.style.width = `${hpPct.toFixed(1)}%`;
         if (elVidaTexto) elVidaTexto.textContent = (yo.flags & 1) ? 'Reapareciendo…' : `${yo.hp}/${yo.mhp}`;
+
+        const esAfk = Boolean(yo.flags & 16);
+        if (esAfk && !afkAvisado) {
+            afkAvisado = true;
+            mostrarAvisoFlotante('En descanso: muévete para atacar y recoger cristales.');
+        } else if (!esAfk) {
+            afkAvisado = false;
+        }
 
         if (elZonaChip && catalogo && Array.isArray(catalogo.zonas)) {
             const z = catalogo.zonas[yo.zonaIdx] || catalogo.zonas[0];
@@ -981,7 +1250,9 @@
                     zonaAnteriorIdx = yo.zonaIdx;
                     elZonaChip.textContent = textoSeguro(z.nombre, 24);
                     elZonaChip.style.borderColor = colorCssSeguro(z.color, '#2dd4c5');
-                    if (huboCambio) {
+                    const ahoraZona = performance.now();
+                    if (huboCambio && ahoraZona - ultimoAvisoZonaMs > 4000) {
+                        ultimoAvisoZonaMs = ahoraZona;
                         mostrarAvisoFlotante(`${z.nombre}: ${z.efecto}`);
                     }
                 }
@@ -1007,13 +1278,27 @@
             const enCd = yo.cd1 > 0;
             elCdImpulso.hidden = !enCd;
             btnHabImpulso.classList.toggle('en-recarga', enCd);
-            if (enCd) elCdImpulso.textContent = `${(yo.cd1 / 10).toFixed(1)}`;
+            if (enCd) {
+                elCdImpulso.textContent = `${(yo.cd1 / 10).toFixed(1)}`;
+            } else if (prevCd1 > 0) {
+                btnHabImpulso.classList.remove('recien-lista');
+                void btnHabImpulso.offsetWidth;
+                btnHabImpulso.classList.add('recien-lista');
+            }
+            prevCd1 = yo.cd1;
         }
         if (elCdNova && btnHabNova) {
             const enCd = yo.cd2 > 0;
             elCdNova.hidden = !enCd;
             btnHabNova.classList.toggle('en-recarga', enCd);
-            if (enCd) elCdNova.textContent = `${(yo.cd2 / 10).toFixed(1)}`;
+            if (enCd) {
+                elCdNova.textContent = `${(yo.cd2 / 10).toFixed(1)}`;
+            } else if (prevCd2 > 0) {
+                btnHabNova.classList.remove('recien-lista');
+                void btnHabNova.offsetWidth;
+                btnHabNova.classList.add('recien-lista');
+            }
+            prevCd2 = yo.cd2;
         }
 
         if (jefe) {
@@ -1110,6 +1395,30 @@
 
     // --- Panel inferior de progreso (pestanas) ---
     const tabs = [...document.querySelectorAll('.juego-tab')];
+    function abrirTabProgreso(tabId, desplazar = true) {
+        if (!tabId) return;
+        const boton = tabs.find((t) => t.dataset.tab === tabId);
+        if (boton) boton.click();
+        if (expandido) fijarPantallaCompleta(false);
+        if (desplazar) {
+            const panel = document.getElementById('juegoPanelProgreso');
+            if (panel && typeof panel.scrollIntoView === 'function') {
+                panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }
+    }
+
+    if (btnHudChispas) {
+        btnHudChispas.addEventListener('click', () => {
+            if (autenticado) abrirTabProgreso('mejoras', true);
+        });
+    }
+    if (elObjetivoTexto) {
+        elObjetivoTexto.addEventListener('click', () => {
+            if (autenticado && objetivoTabAccion) abrirTabProgreso(objetivoTabAccion, true);
+        });
+    }
+
     tabs.forEach((tab) => {
         tab.addEventListener('click', () => {
             const objetivo = tab.dataset.tab;
@@ -1121,7 +1430,7 @@
                 enviar({ t: 'ranking' });
             }
             if (objetivo === 'aspectos' && perfil) {
-                Arte.dibujarPreviewChispin(previewAspecto, perfil.equipado, performance.now() / 1000);
+                dibujarPreviewActual();
             }
         });
     });
@@ -1129,6 +1438,7 @@
     document.querySelectorAll('#aspectosSubtabs .subtab-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
             catAspectoActual = btn.dataset.cat || 'color';
+            previewAspectoTemp = null;
             document.querySelectorAll('#aspectosSubtabs .subtab-btn').forEach((b) => {
                 b.setAttribute('aria-pressed', String(b === btn));
             });
@@ -1207,7 +1517,65 @@
         });
     }
 
+    function fijarBadgeBoton(boton, texto, claseExtra = '') {
+        if (!boton) return;
+        let badge = boton.querySelector('.tab-badge');
+        if (!texto) {
+            if (badge) badge.remove();
+            return;
+        }
+        if (!badge) {
+            badge = nodo('span', 'tab-badge');
+            boton.append(badge);
+        }
+        badge.className = claseExtra ? `tab-badge ${claseExtra}` : 'tab-badge';
+        badge.textContent = textoSeguro(texto, 16);
+    }
+
+    function actualizarBadgesTabs() {
+        if (!catalogo || !perfil) return;
+        const tabMejoras = document.querySelector('.juego-tab[data-tab="mejoras"]');
+        const tabAspectos = document.querySelector('.juego-tab[data-tab="aspectos"]');
+        const tabMisiones = document.querySelector('.juego-tab[data-tab="misiones"]');
+        const subMascota = document.querySelector('#aspectosSubtabs .subtab-btn[data-cat="mascota"]');
+
+        const faltaEstilo = perfil.nivel >= (catalogo.nivelEstilo || 5) && !perfil.estilo;
+        let comprablesMejora = 0;
+        for (const m of catalogo.mejoras || []) {
+            const nv = perfil.mejoras[m.id] || 0;
+            if (nv < m.maxNivel && perfil.chispas >= m.costos[nv]) {
+                comprablesMejora++;
+            }
+        }
+        if (faltaEstilo) {
+            fijarBadgeBoton(tabMejoras, '¡Estilo!', 'es-estilo');
+        } else if (comprablesMejora > 0) {
+            fijarBadgeBoton(tabMejoras, String(comprablesMejora));
+        } else {
+            fijarBadgeBoton(tabMejoras, '');
+        }
+        if (btnHudChispas) {
+            btnHudChispas.classList.toggle('con-mejora', faltaEstilo || comprablesMejora > 0);
+        }
+
+        const mascDesb = (perfil.desbloqueados && perfil.desbloqueados.mascota) || [];
+        const sombDesb = (perfil.desbloqueados && perfil.desbloqueados.sombrero) || [];
+        const auraDesb = (perfil.desbloqueados && perfil.desbloqueados.aura) || [];
+        const tieneMascotaLibre = mascDesb.length > 1 && perfil.equipado.mascota === 'ninguna';
+        const tieneCosmeticoLibre = (sombDesb.length > 1 && perfil.equipado.sombrero === 'ninguno')
+            || (auraDesb.length > 1 && perfil.equipado.aura === 'ninguna');
+
+        fijarBadgeBoton(subMascota, tieneMascotaLibre ? '!' : '', 'es-turquesa');
+        fijarBadgeBoton(tabAspectos, (tieneMascotaLibre || tieneCosmeticoLibre) ? 'Nuevo' : '', 'es-turquesa');
+
+        if (perfil.cofreDiario) {
+            const c = perfil.cofreDiario;
+            fijarBadgeBoton(tabMisiones, c.reclamado ? '✓' : `${c.completadas}/${c.total}`, c.reclamado ? 'es-ok' : '');
+        }
+    }
+
     function pintarPaneles() {
+        actualizarBadgesTabs();
         pintarEstiloJuego();
         pintarMejoras();
         pintarAspectos();
@@ -1266,9 +1634,38 @@
         cont.replaceChildren(cab, rejilla);
     }
 
+    function textoBonoMejora(m, nv) {
+        if (nv <= 0) return m.desc;
+        if (m.id === 'fuerza') return `Actual: +${Math.round(nv * m.porNivel * 100)}% daño · ${m.desc}`;
+        if (m.id === 'vitalidad') return `Actual: +${nv * m.porNivel} vida · ${m.desc}`;
+        if (m.id === 'agilidad') return `Actual: +${Math.round(nv * m.porNivel * 100)}% vel. · ${m.desc}`;
+        if (m.id === 'iman') return `Actual: +${nv * m.porNivel} alcance · ${m.desc}`;
+        if (m.id === 'recarga') return `Actual: -${Math.round(nv * m.porNivel * 100)}% espera · ${m.desc}`;
+        return m.desc;
+    }
+
     function pintarMejoras() {
         const cont = document.getElementById('listaMejoras');
+        const attrsEl = document.getElementById('resumenAtributosJuego');
         if (!cont || !catalogo || !perfil) return;
+
+        if (attrsEl && perfil.atributos) {
+            const a = perfil.atributos;
+            attrsEl.hidden = false;
+            const fichas = [
+                ['Daño', String(a.danio)],
+                ['Vida', String(a.maxHp)],
+                ['Velocidad', String(a.velocidad)],
+                ['Imán', String(a.iman)],
+                ['Recarga', `-${a.recargaPct}%`],
+            ];
+            attrsEl.replaceChildren(...fichas.map(([etq, val]) => {
+                const chip = nodo('span', 'atributo-chip');
+                chip.append(document.createTextNode(`${etq} `), nodo('strong', '', val));
+                return chip;
+            }));
+        }
+
         cont.replaceChildren(...catalogo.mejoras.map((m) => {
             const nv = perfil.mejoras[m.id] || 0;
             const alMax = nv >= m.maxNivel;
@@ -1278,7 +1675,7 @@
             const info = nodo('div', 'mejora-info');
             info.append(
                 nodo('strong', '', `${m.nombre} (Nv. ${nv}/${m.maxNivel})`),
-                nodo('small', '', m.desc)
+                nodo('small', '', alMax ? textoBonoMejora(m, nv).split(' · ')[0] : textoBonoMejora(m, nv))
             );
             const pips = nodo('div', 'mejora-pips');
             for (let i = 0; i < m.maxNivel; i++) {
@@ -1306,21 +1703,51 @@
         const desb = perfil.desbloqueados[catAspectoActual] || [];
         const eq = perfil.equipado[catAspectoActual];
 
+        if (elResumenAspectos) {
+            let totalCat = 0;
+            let totalDesb = 0;
+            for (const [cat, items] of Object.entries(catalogo.aspectos || {})) {
+                const reales = items.filter((x) => x.id !== 'ninguno' && x.id !== 'ninguna');
+                const propios = perfil.desbloqueados[cat] || [];
+                totalCat += reales.length;
+                totalDesb += reales.filter((x) => propios.includes(x.id)).length;
+            }
+            elResumenAspectos.textContent = `Colección: ${totalDesb}/${totalCat} desbloqueados · Toca cualquiera para probarlo`;
+        }
+
         cont.replaceChildren(...lista.map((a) => {
             const yaTiene = desb.includes(a.id);
+            const listoPorReq = (a.req.tipo === 'nivel' && perfil.nivel >= a.req.valor)
+                || (a.req.tipo === 'racha' && perfil.racha && perfil.racha.mejor >= a.req.valor);
+            const disponible = yaTiene || listoPorReq;
             const puesto = eq === a.id;
             const esDirecto = a.req.tipo === 'directo' || a.req.tipo === 'directo_jefe';
+            const comprable = !disponible && a.req.tipo === 'chispas' && perfil.chispas >= a.req.valor;
+            const bloqueado = !disponible && !comprable;
+            const enPreview = Boolean(previewAspectoTemp && previewAspectoTemp.cat === catAspectoActual && previewAspectoTemp.id === a.id);
 
-            let estado = 'Desbloqueado';
+            let estado = 'Tocar para equipar';
             if (puesto) estado = 'Equipado';
-            else if (!yaTiene) {
+            else if (comprable) estado = `Comprar · ${a.req.valor} ✨`;
+            else if (bloqueado) {
                 if (a.req.tipo === 'chispas') estado = `${a.req.valor} chispas`;
-                else if (a.req.tipo === 'nivel') estado = `Nivel ${a.req.valor}`;
-                else if (a.req.tipo === 'racha') estado = `Racha ${a.req.valor} días`;
-                else if (esDirecto) estado = 'Solo en directo';
+                else if (a.req.tipo === 'nivel') {
+                    const falta = Math.max(1, a.req.valor - perfil.nivel);
+                    estado = `Nivel ${a.req.valor} (te falta${falta === 1 ? '' : 'n'} ${falta})`;
+                } else if (a.req.tipo === 'racha') estado = `Racha ${a.req.valor} días`;
+                else if (a.req.tipo === 'directo') estado = 'Juega en directo';
+                else if (a.req.tipo === 'directo_jefe') estado = 'Coloso Dorado en vivo';
             }
 
-            const btn = nodo('button', `aspecto-card${puesto ? ' equipado' : ''}${esDirecto ? ' directo-exclusivo' : ''}`);
+            let clases = 'aspecto-card';
+            if (puesto) clases += ' equipado';
+            else if (disponible) clases += ' disponible';
+            else if (comprable) clases += ' comprable';
+            else clases += ' bloqueado';
+            if (enPreview) clases += ' en-preview';
+            if (esDirecto) clases += ' directo-exclusivo';
+
+            const btn = nodo('button', clases);
             btn.type = 'button';
             const top = nodo('div', 'aspecto-top');
             if (a.hex) {
@@ -1335,12 +1762,23 @@
             }
             btn.append(nodo('span', 'aspecto-estado', estado));
             btn.addEventListener('click', () => {
+                if (puesto) {
+                    previewAspectoTemp = null;
+                    dibujarPreviewActual();
+                    return;
+                }
+                if (bloqueado) {
+                    previewAspectoTemp = { cat: catAspectoActual, id: a.id, nombre: a.nombre, detalle: estado };
+                    pintarAspectos();
+                    return;
+                }
+                previewAspectoTemp = null;
                 AudioFx.tocar('compra');
                 enviar({ t: 'aspecto', cat: catAspectoActual, id: a.id });
             });
             return btn;
         }));
-        Arte.dibujarPreviewChispin(previewAspecto, perfil.equipado, performance.now() / 1000);
+        dibujarPreviewActual();
     }
 
     function pintarMisiones() {
@@ -1371,9 +1809,18 @@
                 else if (r.dia === mananaDia) clase += ' manana';
 
                 const celda = nodo('div', clase);
+                const yaTieneAsp = Boolean(
+                    r.aspecto
+                    && perfil.desbloqueados
+                    && Array.isArray(perfil.desbloqueados[r.aspecto.cat])
+                    && perfil.desbloqueados[r.aspecto.cat].includes(r.aspecto.id)
+                );
+                const etiquetaDia = yaTieneAsp && r.xp > 0
+                    ? `+${r.chispas} ✨ · +${r.xp} XP`
+                    : r.etiqueta;
                 celda.append(
                     nodo('strong', '', r.dia === diaTope ? `Día ${r.dia} ✓` : `Día ${r.dia}`),
-                    nodo('span', '', r.etiqueta)
+                    nodo('span', '', etiquetaDia)
                 );
                 return celda;
             }));
@@ -1405,9 +1852,21 @@
         }));
     }
 
+    function valorProgresoLogro(logro) {
+        if (!perfil || !logro) return 0;
+        if (logro.campo === 'nivel') return perfil.nivel || 1;
+        if (logro.campo === 'mejorRacha') return (perfil.racha && perfil.racha.mejor) || 1;
+        if (logro.campo === 'tieneEstilo') return perfil.estilo ? 1 : 0;
+        if (logro.campo === 'zonasExploradas') return (perfil.stats && perfil.stats.zonasExploradas) || 0;
+        return (perfil.stats && perfil.stats[logro.campo]) || 0;
+    }
+
     function pintarLogros() {
         const cont = document.getElementById('listaLogros');
         if (!cont || !catalogo || !perfil) return;
+        if (elResumenLogros) {
+            elResumenLogros.textContent = `Logros completados: ${perfil.logros.length}/${catalogo.logros.length}`;
+        }
         cont.replaceChildren(...catalogo.logros.map((l) => {
             const tiene = perfil.logros.includes(l.id);
             const card = nodo('div', `logro-card${tiene ? ' lista' : ''}`);
@@ -1417,6 +1876,17 @@
                 nodo('span', '', tiene ? 'Desbloqueado' : `+${l.chispas} chispas`)
             );
             card.append(fila, nodo('small', '', l.desc));
+            if (!tiene && l.campo && l.meta > 1) {
+                const actual = Math.min(l.meta, valorProgresoLogro(l));
+                const pct = Math.min(100, Math.round((actual / Math.max(1, l.meta)) * 100));
+                const progFila = nodo('div', 'logro-progreso-fila');
+                const barra = nodo('div', 'mision-barra');
+                const relleno = nodo('span');
+                relleno.style.width = `${pct}%`;
+                barra.append(relleno);
+                progFila.append(barra, nodo('small', '', `${actual}/${l.meta}`));
+                card.append(progFila);
+            }
             return card;
         }));
     }
@@ -1431,7 +1901,17 @@
 
         if (nota) {
             const prefijo = modoRankingActual === 'semanal' ? `Semana ${rankings.semana} (Bolivia)` : 'Ranking histórico total';
-            nota.textContent = miPos ? `${prefijo} · Tu puesto actual: #${miPos}` : `${prefijo} · Recoge cristales o vence monstruos para entrar.`;
+            let metaTxt = '';
+            if (miPos === 1) {
+                metaTxt = ' · ¡Líder de la tabla!';
+            } else if (miPos && miPos > 1 && filas && filas[miPos - 2] && filas[miPos - 1]) {
+                const falta = Math.max(1, Number(filas[miPos - 2].xp || 0) - Number(filas[miPos - 1].xp || 0) + 1);
+                metaTxt = ` · Te faltan ${falta.toLocaleString('es-BO')} XP para #${miPos - 1}`;
+            } else if (miPos && filas && filas.length > 0 && miPos > filas.length) {
+                const corte = Number(filas[filas.length - 1].xp || 0);
+                metaTxt = ` · Top ${filas.length} desde ${corte.toLocaleString('es-BO')} XP`;
+            }
+            nota.textContent = miPos ? `${prefijo} · Tu puesto: #${miPos}${metaTxt}` : `${prefijo} · Recoge cristales o vence monstruos para entrar.`;
         }
 
         if (!filas || !filas.length) {
@@ -1530,6 +2010,13 @@
     }
 
     document.addEventListener('keydown', (e) => {
+        if (tutorialAbierto) {
+            if (e.key === 'Escape' || e.key === 'Enter') {
+                e.preventDefault();
+                cerrarTutorial();
+            }
+            return;
+        }
         if (e.key === 'Escape' && expandido) {
             fijarPantallaCompleta(false);
             return;
@@ -1633,10 +2120,11 @@
             detenerBucle();
         } else {
             if (autenticado) {
-                enviar({ t: 'pausa', v: false });
+                if (!tutorialAbierto) enviar({ t: 'pausa', v: false });
                 AudioFx.pausarMusica(false);
                 ajustarTamanoCanvas();
                 iniciarBucle();
+                drenarCelebraciones();
             }
         }
     });
@@ -1652,15 +2140,18 @@
                     AudioFx.pausarMusica(true);
                     detenerBucle();
                 } else if (autenticado && !document.hidden) {
-                    enviar({ t: 'pausa', v: false });
+                    if (!tutorialAbierto) enviar({ t: 'pausa', v: false });
                     AudioFx.pausarMusica(false);
                     ajustarTamanoCanvas();
                     iniciarBucle();
+                    drenarCelebraciones();
                 }
             },
             { threshold: 0.05 }
         );
         obs.observe(escenario);
+    } else {
+        enPantalla = true;
     }
 
     function iniciarBucle() {
@@ -1732,6 +2223,23 @@
             camara.x += (yo.x - camara.x) * (1 - Math.exp(-11 * dt));
             camara.y += (yo.y - camara.y) * (1 - Math.exp(-11 * dt));
 
+            if (pistaInicioActiva && yo.listo) {
+                if (!origenPistaListo) {
+                    origenPistaX = yo.x;
+                    origenPistaY = yo.y;
+                    origenPistaListo = true;
+                } else if (joy.activo || Math.hypot(yo.x - origenPistaX, yo.y - origenPistaY) >= 40) {
+                    pistaInicioActiva = false;
+                    if (elPistaInicio) elPistaInicio.hidden = true;
+                }
+            }
+            if ((yo.flags & 2) && Math.random() < 0.55) {
+                const palDash = perfil && perfil.estilo === 'explorador'
+                    ? ['#38bdf8', '#bae6fd']
+                    : ['#ff8419', '#fde047'];
+                emitirParticulas(yo.x, yo.y, 1, palDash, 15, 48, 220);
+            }
+
             for (const p of remotos.values()) {
                 p.x += (p.tx - p.x) * factorLerp;
                 p.y += (p.ty - p.y) * factorLerp;
@@ -1797,6 +2305,11 @@
                     } else if (ef.tipo === 'tl') {
                         dibujarSeguro(() => dibujarTelegrafoLinea(ef, prog));
                     }
+                }
+
+                // 2b. Baliza de Destello de Zona (en el suelo)
+                if (destello) {
+                    dibujarSeguro(() => Arte.dibujarDestelloZona(ctx, destello.x, destello.y, destello.color, destello.seg, t));
                 }
 
                 // 3. Cristales
@@ -1914,6 +2427,15 @@
                             ctx.beginPath();
                             Arte.arcSeguro(ctx, ef.x, ef.y, rad);
                             ctx.stroke();
+                            if (ef.tipo === 'n' && ef.rc > rBase) {
+                                ctx.strokeStyle = '#34d399';
+                                ctx.lineWidth = 2.5;
+                                ctx.setLineDash([8, 6]);
+                                ctx.beginPath();
+                                Arte.arcSeguro(ctx, ef.x, ef.y, ef.rc * (0.3 + prog * 0.7));
+                                ctx.stroke();
+                                ctx.setLineDash([]);
+                            }
                             if (ef.tipo === 'lv') {
                                 ctx.strokeStyle = '#ff8419';
                                 ctx.lineWidth = 2.5;
@@ -1921,19 +2443,37 @@
                                 Arte.arcSeguro(ctx, ef.x, ef.y, 12 + prog * 40);
                                 ctx.stroke();
                             }
-                        } else if (ef.tipo === 'd' || ef.tipo === 'c' || ef.tipo === 'jko') {
-                            const rad = ef.tipo === 'jko' ? 30 + prog * 150 : 12 + prog * 28;
-                            ctx.strokeStyle = ef.tipo === 'c' ? '#2dd4c5' : ef.dorado ? '#fde047' : '#ff8419';
-                            ctx.lineWidth = ef.tipo === 'jko' ? 5 : 2.5;
+                        } else if (ef.tipo === 'd' || ef.tipo === 'c' || ef.tipo === 'jko' || ef.tipo === 'dz') {
+                            const rad = ef.tipo === 'jko'
+                                ? 30 + prog * 150
+                                : ef.tipo === 'dz'
+                                    ? 24 + prog * Math.max(40, Number(ef.r) || 150)
+                                    : 12 + prog * 28;
+                            ctx.strokeStyle = ef.tipo === 'c'
+                                ? '#2dd4c5'
+                                : ef.tipo === 'dz'
+                                    ? (ef.col || '#fde047')
+                                    : ef.dorado ? '#fde047' : '#ff8419';
+                            ctx.lineWidth = ef.tipo === 'jko' ? 5 : ef.tipo === 'dz' ? 3.5 : 2.5;
                             ctx.beginPath();
                             Arte.arcSeguro(ctx, ef.x, ef.y, rad);
                             ctx.stroke();
-                            if (ef.tipo === 'c' && ef.propio && ef.xp) {
+                            if (ef.tipo === 'c' && ef.propio && (ef.xp || ef.ch)) {
                                 ctx.font = '800 12px system-ui, sans-serif';
                                 ctx.textAlign = 'center';
                                 ctx.fillStyle = '#fef08a';
-                                ctx.fillText(`+${ef.xp} XP`, ef.x, ef.y - 10 - prog * 24);
+                                const lbl = ef.ch > 0 ? `+${ef.xp} XP · +${ef.ch} ✨` : `+${ef.xp} XP`;
+                                ctx.fillText(lbl, ef.x, ef.y - 10 - prog * 24);
                             }
+                        } else if (ef.tipo === 'mktxt') {
+                            ctx.font = '800 12px system-ui, sans-serif';
+                            ctx.textAlign = 'center';
+                            ctx.strokeStyle = 'rgba(0, 0, 0, 0.72)';
+                            ctx.lineWidth = 3;
+                            const lbl = ef.ch > 0 ? `+${ef.xp} XP · +${ef.ch} ✨` : `+${ef.xp} XP`;
+                            ctx.strokeText(lbl, ef.x, ef.y - 14 - prog * 28);
+                            ctx.fillStyle = '#a7f3d0';
+                            ctx.fillText(lbl, ef.x, ef.y - 14 - prog * 28);
                         } else if (ef.tipo === 'h') {
                             ctx.font = ef.crit ? '900 17px system-ui, sans-serif' : '700 13px system-ui, sans-serif';
                             ctx.textAlign = 'center';
@@ -1953,6 +2493,15 @@
                             ctx.textAlign = 'center';
                             ctx.fillStyle = '#34d399';
                             ctx.fillText(`+${ef.v} ♥`, ef.x, ef.y - prog * 26);
+                        } else if (ef.tipo === 'dztxt') {
+                            ctx.font = '900 13px system-ui, sans-serif';
+                            ctx.textAlign = 'center';
+                            ctx.strokeStyle = 'rgba(0, 0, 0, 0.76)';
+                            ctx.lineWidth = 3;
+                            const lbl = `¡Destello! +${ef.xp} XP · +${ef.ch} ✨`;
+                            ctx.strokeText(lbl, ef.x, ef.y - 12 - prog * 28);
+                            ctx.fillStyle = '#fef08a';
+                            ctx.fillText(lbl, ef.x, ef.y - 12 - prog * 28);
                         } else if (ef.tipo === 'cb') {
                             ctx.font = '900 15px system-ui, sans-serif';
                             ctx.textAlign = 'center';
@@ -1973,11 +2522,13 @@
                 });
             }
 
-            // 12. Flecha de jefe fuera de pantalla, minimapa y joystick
+            // 12. Flecha de jefe o Destello fuera de pantalla, minimapa y joystick
             if (jefe) {
                 dibujarSeguro(() => Arte.dibujarIndicadorJefe(ctx, anchoLogico, altoLogico, camara.x, camara.y, jefe.x, jefe.y, jefe.dorado, escalaCamara, hudAbajoPx, t));
+            } else if (destello) {
+                dibujarSeguro(() => Arte.dibujarIndicadorDestello(ctx, anchoLogico, altoLogico, camara.x, camara.y, destello.x, destello.y, destello.color, escalaCamara, hudAbajoPx, t));
             }
-            dibujarSeguro(() => Arte.dibujarMinimapa(ctx, anchoLogico, altoLogico, mapaRadio, yo, remotos, monstruos, jefe, enVivoJuego, hudAbajoPx, t));
+            dibujarSeguro(() => Arte.dibujarMinimapa(ctx, anchoLogico, altoLogico, mapaRadio, yo, remotos, monstruos, jefe, enVivoJuego, hudAbajoPx, t, destello));
             dibujarSeguro(() => Arte.dibujarJoystick(ctx, joy));
         } catch {
             // Nunca dejar caer el bucle de renderizado por un fallo imprevisto.

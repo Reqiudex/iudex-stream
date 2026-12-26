@@ -264,6 +264,17 @@
         ctx.fillStyle = enVivo ? 'rgba(253, 224, 71, 0.34)' : 'rgba(255, 255, 255, 0.24)';
         ctx.fillText('PLAZA CENTRAL', 0, 238);
 
+        // Señales discretas en el borde de la Plaza hacia las 4 zonas exteriores
+        ctx.font = '800 11px system-ui, -apple-system, sans-serif';
+        ctx.fillStyle = 'rgba(45, 212, 197, 0.56)';
+        ctx.fillText('↖ BOSQUE', -172, -168);
+        ctx.fillStyle = 'rgba(251, 146, 60, 0.58)';
+        ctx.fillText('FORJA ↗', 172, -168);
+        ctx.fillStyle = 'rgba(196, 181, 253, 0.58)';
+        ctx.fillText('↙ CIMA', -172, 178);
+        ctx.fillStyle = 'rgba(125, 211, 252, 0.58)';
+        ctx.fillText('LAGO ↘', 172, 178);
+
         ctx.restore();
 
         // Borde brillante de la isla
@@ -1051,11 +1062,71 @@
         ctx.restore();
     }
 
-    function dibujarIndicadorJefe(ctx, ancho, alto, camX, camY, jx, jy, dorado, escala = 1, hudAbajo = 72, t = 0) {
-        if (!Number.isFinite(jx) || !Number.isFinite(jy)) return;
+    function dibujarDestelloZona(ctx, x, y, colorHex, segRestantes, t) {
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        const tiempo = Number.isFinite(t) ? t : 0;
+        const col = typeof colorHex === 'string' && /^#[0-9a-f]{3,8}$/i.test(colorHex) ? colorHex : '#fde047';
+        const pulso = Math.sin(tiempo * 4) * 6;
+        const rExt = Math.max(40, 152 + pulso);
+
+        ctx.save();
+        ctx.translate(x, y);
+
+        // Halo dorado de la zona iluminada
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.08)';
+        ctx.beginPath();
+        arcSeguro(ctx, 0, 0, rExt);
+        ctx.fill();
+
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([12, 8]);
+        ctx.beginPath();
+        arcSeguro(ctx, 0, 0, rExt);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Baliza central giratoria (estrella de 4 puntas)
+        ctx.save();
+        ctx.rotate(tiempo * 1.1);
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.32)';
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+            const a = (i * Math.PI) / 4;
+            const r = i % 2 === 0 ? 28 : 11;
+            if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+            else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // Etiqueta compacta con tiempo restante
+        const seg = Math.max(0, Math.floor(Number(segRestantes) || 0));
+        const etiqueta = seg > 0 ? `DESTELLO · ${seg}s` : 'DESTELLO';
+        ctx.font = '800 11px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        const w = ctx.measureText(etiqueta).width + 14;
+        ctx.fillStyle = 'rgba(11, 14, 23, 0.84)';
+        rectRedondeado(ctx, -w / 2, 34, w, 18, 7);
+        ctx.fill();
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText(etiqueta, 0, 46);
+
+        ctx.restore();
+    }
+
+    function dibujarIndicadorObjetivo(ctx, ancho, alto, camX, camY, ox, oy, colFlecha, colTexto, prefijo, escala = 1, hudAbajo = 72, t = 0) {
+        if (!Number.isFinite(ox) || !Number.isFinite(oy)) return;
         const esc = Number.isFinite(escala) && escala > 0.1 ? escala : 1;
-        const sx = ancho / 2 + (jx - camX) * esc;
-        const sy = alto / 2 + (jy - camY) * esc;
+        const sx = ancho / 2 + (ox - camX) * esc;
+        const sy = alto / 2 + (oy - camY) * esc;
 
         const topSeg = Math.max(52, hudAbajo + 12);
         const botSeg = Math.max(topSeg + 36, alto - 78);
@@ -1075,7 +1146,7 @@
 
         const ix = Math.max(40, Math.min(ancho - 40, cx + dx * paso));
         const iy = Math.max(topSeg + 16, Math.min(botSeg - 14, cy + dy * paso));
-        const distM = Math.max(1, Math.round(Math.hypot(jx - camX, jy - camY) / 14));
+        const distM = Math.max(1, Math.round(Math.hypot(ox - camX, oy - camY) / 14));
         const pulso = 1 + Math.sin(t * 7) * 0.08;
 
         ctx.save();
@@ -1084,7 +1155,7 @@
         ctx.save();
         ctx.rotate(ang);
         ctx.scale(pulso, pulso);
-        ctx.fillStyle = dorado ? '#fbbf24' : '#fb7185';
+        ctx.fillStyle = colFlecha;
         ctx.strokeStyle = '#0b0e17';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
@@ -1097,7 +1168,7 @@
         ctx.stroke();
         ctx.restore();
 
-        const etiqueta = `${dorado ? 'DORADO' : 'JEFE'} ${distM}m`;
+        const etiqueta = `${prefijo} ${distM}m`;
         ctx.font = '800 10px system-ui, -apple-system, sans-serif';
         ctx.textAlign = 'center';
         const w = ctx.measureText(etiqueta).width + 10;
@@ -1105,16 +1176,53 @@
         ctx.fillStyle = 'rgba(11, 14, 23, 0.88)';
         rectRedondeado(ctx, -w / 2, offY - 9, w, 16, 6);
         ctx.fill();
-        ctx.strokeStyle = dorado ? '#fbbf24' : '#fb7185';
+        ctx.strokeStyle = colFlecha;
         ctx.lineWidth = 1.2;
         ctx.stroke();
-        ctx.fillStyle = dorado ? '#fef08a' : '#ffe4e6';
+        ctx.fillStyle = colTexto;
         ctx.fillText(etiqueta, 0, offY + 2);
 
         ctx.restore();
     }
 
-    function dibujarMinimapa(ctx, ancho, alto, radioMapa, yo, remotos, monstruos, jefe, enVivo, hudAbajo = 72, t = 0) {
+    function dibujarIndicadorJefe(ctx, ancho, alto, camX, camY, jx, jy, dorado, escala = 1, hudAbajo = 72, t = 0) {
+        dibujarIndicadorObjetivo(
+            ctx,
+            ancho,
+            alto,
+            camX,
+            camY,
+            jx,
+            jy,
+            dorado ? '#fbbf24' : '#fb7185',
+            dorado ? '#fef08a' : '#ffe4e6',
+            dorado ? 'DORADO' : 'JEFE',
+            escala,
+            hudAbajo,
+            t
+        );
+    }
+
+    function dibujarIndicadorDestello(ctx, ancho, alto, camX, camY, dx, dy, colorHex, escala = 1, hudAbajo = 72, t = 0) {
+        const col = typeof colorHex === 'string' && /^#[0-9a-f]{3,8}$/i.test(colorHex) ? colorHex : '#fde047';
+        dibujarIndicadorObjetivo(
+            ctx,
+            ancho,
+            alto,
+            camX,
+            camY,
+            dx,
+            dy,
+            col,
+            '#fef08a',
+            'DESTELLO',
+            escala,
+            hudAbajo,
+            t
+        );
+    }
+
+    function dibujarMinimapa(ctx, ancho, alto, radioMapa, yo, remotos, monstruos, jefe, enVivo, hudAbajo = 72, t = 0, destello = null) {
         const radMapa = Math.max(100, Number(radioMapa) || 1150);
         const r = ancho < 420 ? 25 : ancho < 640 ? 32 : 39;
         const cx = ancho - r - 8;
@@ -1172,6 +1280,19 @@
                 arcSeguro(ctx, cx + p.x * esc, cy + p.y * esc, 2.1);
                 ctx.fill();
             }
+        }
+
+        if (destello && Number.isFinite(destello.x) && Number.isFinite(destello.y)) {
+            const rD = 3.5 + Math.sin(t * 6) * 0.8;
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            arcSeguro(ctx, cx + destello.x * esc, cy + destello.y * esc, Math.max(2.2, rD + 1.5));
+            ctx.stroke();
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            arcSeguro(ctx, cx + destello.x * esc, cy + destello.y * esc, 2.2);
+            ctx.fill();
         }
 
         if (jefe && Number.isFinite(jefe.x) && Number.isFinite(jefe.y)) {
@@ -1246,11 +1367,13 @@
         rectRedondeado,
         textoSeguroCanvas,
         dibujarFondoMundo,
+        dibujarDestelloZona,
         dibujarCristal,
         dibujarChispin,
         dibujarMonstruo,
         dibujarJefe,
         dibujarIndicadorJefe,
+        dibujarIndicadorDestello,
         dibujarMinimapa,
         dibujarJoystick,
         dibujarPreviewChispin,

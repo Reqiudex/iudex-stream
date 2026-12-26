@@ -94,10 +94,10 @@ declare(strict_types=1);
             </div>
 
             <div class="hud-derecha">
-                <span class="hud-chispas" title="Chispas para mejoras, estilo y aspectos">
+                <button type="button" class="hud-chispas" id="btnHudChispas" title="Chispas: toca para ver mejoras y estilo" aria-label="Ver mejoras y chispas">
                     <svg class="ic ic-peq" aria-hidden="true"><use href="#ic-chispa"/></svg>
                     <strong id="hudChispas">0</strong>
-                </span>
+                </button>
                 <button type="button" class="hud-btn-salir-fs" id="btnSalirFs" aria-label="Salir de pantalla completa" hidden>
                     <svg class="ic" aria-hidden="true"><use href="#ic-cerrar"/></svg>
                 </button>
@@ -106,7 +106,7 @@ declare(strict_types=1);
 
         <!-- Fila compacta: objetivo activo, zona actual, bono de equipo y combo -->
         <div class="hud-objetivo-fila" id="hudObjetivoCaja" hidden>
-            <span class="hud-objetivo" id="hudObjetivoTexto"></span>
+            <button type="button" class="hud-objetivo" id="hudObjetivoTexto"></button>
             <span class="hud-zona" id="hudZonaChip" hidden>Plaza Central</span>
             <span class="hud-equipo" id="hudEquipoChip" hidden></span>
             <span class="hud-combo" id="hudCombo" hidden></span>
@@ -120,6 +120,9 @@ declare(strict_types=1);
 
         <!-- Notificaciones flotantes compactas con auto-cierre -->
         <div class="juego-avisos" id="juegoAvisos" aria-live="polite"></div>
+
+        <!-- Pista breve para el primer movimiento de un jugador nuevo -->
+        <div class="hud-pista-inicio" id="hudPistaInicio" hidden></div>
 
         <!-- Ayuda discreta de teclado (solo visible en escritorio con puntero fino) -->
         <div class="hud-teclas-ayuda" id="hudTeclas" aria-hidden="true" hidden>
@@ -205,16 +208,16 @@ declare(strict_types=1);
                 <h3>Cómo jugar Valle Chispa</h3>
                 <ol class="tutorial-pasos">
                     <li>
-                        <strong>1. Muévete y explora 5 zonas</strong>
-                        <span>Arrastra con un dedo (o usa WASD / flechas). Cada zona del valle da un bono distinto y tu Chispín ataca solo.</span>
+                        <strong>1. Muévete y explora el valle</strong>
+                        <span>Arrastra con un dedo (o usa WASD). Tu Chispín ataca solo y las 4 zonas exteriores dan bonos y <strong>Destellos</strong> dorados.</span>
                     </li>
                     <li>
-                        <strong>2. Poderes, mascotas y estilo al nivel 5</strong>
-                        <span><strong>Impulso</strong> (Espacio) esquiva y golpea; <strong>Onda</strong> (E) cura aliados. Las mascotas dan bonos pasivos y al nivel 5 eliges tu estilo.</span>
+                        <strong>2. Impulso y Onda</strong>
+                        <span><strong>Impulso</strong> (Espacio) esquiva ataques rojos y golpea; <strong>Onda</strong> (E) daña alrededor y cura a tus aliados.</span>
                     </li>
                     <li>
-                        <strong>3. Juega cerca de otros</strong>
-                        <span>Luchar en equipo da hasta <strong>+25% XP y +15% daño</strong>. Hay evento semanal y, si Iudex está en vivo, <strong>XP ×2 y Coloso Dorado</strong>.</span>
+                        <strong>3. Mejora, equipa y vence al Jefe</strong>
+                        <span>Gasta chispas en mejoras y mascotas. Al nivel 5 eliges tu estilo, y en equipo ganas hasta <strong>+25% XP</strong> (<strong>×2</strong> si Iudex está en vivo).</span>
                     </li>
                 </ol>
                 <button type="button" class="btn btn-primario btn-ancho" id="btnCerrarTutorial">¡Entendido, a jugar!</button>
@@ -235,6 +238,7 @@ declare(strict_types=1);
 
         <div class="juego-tab-cuerpo" id="tab-mejoras" role="tabpanel">
             <div class="estilo-bloque" id="cajaEstiloJuego" hidden></div>
+            <div class="atributos-resumen" id="resumenAtributosJuego" hidden></div>
             <div class="mejoras-lista" id="listaMejoras">
                 <p class="vacio-juego">Entra a la arena para ver tus mejoras y chispas.</p>
             </div>
@@ -242,14 +246,20 @@ declare(strict_types=1);
 
         <div class="juego-tab-cuerpo" id="tab-aspectos" role="tabpanel" hidden>
             <div class="aspectos-cabecera">
-                <div class="aspectos-preview">
-                    <canvas id="previewAspecto" width="112" height="112" aria-label="Vista previa de tu Chispín"></canvas>
+                <div class="aspectos-preview-col">
+                    <div class="aspectos-preview">
+                        <canvas id="previewAspecto" width="112" height="112" aria-label="Vista previa de tu Chispín"></canvas>
+                    </div>
+                    <small class="aspectos-preview-nota" id="previewAspectoNota">Tu Chispín</small>
                 </div>
-                <div class="aspectos-subtabs" id="aspectosSubtabs" role="group" aria-label="Categorías de aspectos">
-                    <button type="button" class="subtab-btn" data-cat="color" aria-pressed="true">Colores</button>
-                    <button type="button" class="subtab-btn" data-cat="sombrero" aria-pressed="false">Sombreros</button>
-                    <button type="button" class="subtab-btn" data-cat="aura" aria-pressed="false">Auras</button>
-                    <button type="button" class="subtab-btn" data-cat="mascota" aria-pressed="false">Mascotas</button>
+                <div class="aspectos-subtabs-col">
+                    <div class="aspectos-subtabs" id="aspectosSubtabs" role="group" aria-label="Categorías de aspectos">
+                        <button type="button" class="subtab-btn" data-cat="color" aria-pressed="true">Colores</button>
+                        <button type="button" class="subtab-btn" data-cat="sombrero" aria-pressed="false">Sombreros</button>
+                        <button type="button" class="subtab-btn" data-cat="aura" aria-pressed="false">Auras</button>
+                        <button type="button" class="subtab-btn" data-cat="mascota" aria-pressed="false">Mascotas</button>
+                    </div>
+                    <p class="panel-resumen-conteo" id="resumenAspectos"></p>
                 </div>
             </div>
             <div class="aspectos-rejilla" id="listaAspectos"></div>
@@ -264,6 +274,7 @@ declare(strict_types=1);
         </div>
 
         <div class="juego-tab-cuerpo" id="tab-logros" role="tabpanel" hidden>
+            <p class="panel-resumen-conteo" id="resumenLogros"></p>
             <div class="logros-rejilla" id="listaLogros"></div>
         </div>
 

@@ -301,6 +301,8 @@ html[data-theme="light"] .chip-evento-juego {
 }
 
 .hud-chispas {
+    position: relative;
+    pointer-events: auto;
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -314,6 +316,32 @@ html[data-theme="light"] .chip-evento-juego {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     flex-shrink: 0;
+    cursor: pointer;
+    transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.hud-chispas:hover {
+    border-color: rgba(251, 191, 36, 0.65);
+}
+
+.hud-chispas:active {
+    transform: scale(0.96);
+}
+
+.hud-chispas.con-mejora {
+    border-color: rgba(255, 132, 25, 0.72);
+}
+
+.hud-chispas.con-mejora::after {
+    content: "";
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ff8419;
+    border: 1.5px solid #0b0e17;
 }
 
 .hud-btn-salir-fs {
@@ -361,6 +389,22 @@ html[data-theme="light"] .chip-evento-juego {
     overflow: hidden;
     text-overflow: ellipsis;
     backdrop-filter: blur(4px);
+    text-align: left;
+}
+
+.hud-objetivo:disabled {
+    opacity: 1;
+    cursor: default;
+}
+
+.hud-objetivo.es-accionable {
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+.hud-objetivo.es-accionable:hover {
+    border-color: #2dd4c5;
+    background: rgba(11, 14, 23, 0.88);
 }
 
 .hud-objetivo.es-jefe {
@@ -371,6 +415,11 @@ html[data-theme="light"] .chip-evento-juego {
 .hud-objetivo.es-completo {
     border-color: rgba(52, 211, 153, 0.55);
     color: #a7f3d0;
+}
+
+.hud-objetivo.es-destello {
+    border-color: rgba(253, 224, 71, 0.72);
+    color: #fef08a;
 }
 
 /* En celular la barra del jefe ya indica el objetivo; ocultamos texto redundante */
@@ -495,6 +544,27 @@ html[data-theme="light"] .chip-evento-juego {
     9% { opacity: 1; transform: translateY(0) scale(1); }
     84% { opacity: 1; transform: translateY(0) scale(1); }
     100% { opacity: 0; transform: translateY(-4px) scale(0.98); }
+}
+
+/* Pista inicial para primeros segundos en la arena */
+.hud-pista-inicio {
+    position: absolute;
+    bottom: 78px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 5;
+    pointer-events: none;
+    padding: 5px 12px;
+    border-radius: var(--radio-pill);
+    background: rgba(11, 14, 23, 0.82);
+    border: 1px solid rgba(255, 132, 25, 0.65);
+    color: #fef3c7;
+    font-size: 0.74rem;
+    font-weight: 700;
+    white-space: nowrap;
+    max-width: calc(100% - 24px);
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* Ayuda de teclado: solo visible en escritorio con puntero fino */
@@ -661,6 +731,16 @@ html[data-theme="light"] .chip-evento-juego {
     opacity: 0.65;
 }
 
+.btn-habilidad.recien-lista {
+    animation: habilidadListaPop 0.45s ease-out;
+}
+
+@keyframes habilidadListaPop {
+    0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(253, 224, 71, 0.75); }
+    45% { transform: scale(1.08); box-shadow: 0 0 0 8px rgba(253, 224, 71, 0); }
+    100% { transform: scale(1); box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.85); }
+}
+
 .hab-nombre {
     font-size: 0.64rem;
     font-weight: 800;
@@ -821,6 +901,9 @@ html[data-theme="light"] .chip-evento-juego {
 
 .juego-tab {
     flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     min-height: 44px;
     padding: 8px 14px;
     border-radius: var(--radio-md);
@@ -830,6 +913,61 @@ html[data-theme="light"] .chip-evento-juego {
     font-weight: 700;
     font-size: 0.88rem;
     cursor: pointer;
+}
+
+.tab-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: var(--radio-pill);
+    background: var(--acento);
+    color: #140b03;
+    font-family: var(--fuente-mono);
+    font-size: 0.68rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.tab-badge.es-estilo {
+    background: #fbbf24;
+    color: #140b03;
+}
+
+.tab-badge.es-turquesa {
+    background: var(--turquesa);
+    color: #06211f;
+}
+
+.tab-badge.es-ok {
+    background: var(--exito);
+    color: #052e16;
+}
+
+.atributos-resumen {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.atributo-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: var(--radio-pill);
+    background: var(--superficie);
+    border: 1px solid var(--borde);
+    font-size: 0.76rem;
+    color: var(--texto-suave);
+}
+
+.atributo-chip strong {
+    font-family: var(--fuente-mono);
+    color: var(--texto);
 }
 
 .juego-tab[aria-selected="true"] {
@@ -1031,6 +1169,45 @@ html[data-theme="light"] .chip-evento-juego {
     margin-bottom: 14px;
 }
 
+.aspectos-preview-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+.aspectos-preview-nota {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--texto-suave);
+    max-width: 150px;
+    text-align: center;
+    line-height: 1.2;
+}
+
+.aspectos-preview-nota.en-preview {
+    color: var(--turquesa);
+}
+
+.aspectos-subtabs-col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+    min-width: 180px;
+}
+
+.panel-resumen-conteo {
+    font-size: 0.8rem;
+    color: var(--texto-suave);
+    margin-bottom: 10px;
+}
+
+.aspectos-subtabs-col .panel-resumen-conteo {
+    margin-bottom: 0;
+}
+
 .aspectos-preview {
     width: 88px;
     height: 88px;
@@ -1055,6 +1232,9 @@ html[data-theme="light"] .chip-evento-juego {
 }
 
 .subtab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     min-height: 40px;
     padding: 6px 12px;
     border-radius: var(--radio-pill);
@@ -1095,6 +1275,24 @@ html[data-theme="light"] .chip-evento-juego {
 .aspecto-card.equipado {
     border-color: var(--turquesa);
     background: var(--turquesa-suave);
+}
+
+.aspecto-card.disponible {
+    border-color: rgba(45, 212, 197, 0.55);
+}
+
+.aspecto-card.comprable {
+    border-color: var(--acento);
+}
+
+.aspecto-card.bloqueado {
+    opacity: 0.72;
+}
+
+.aspecto-card.en-preview {
+    opacity: 1;
+    border-style: dashed;
+    border-color: var(--turquesa);
 }
 
 .aspecto-card.directo-exclusivo {
@@ -1253,6 +1451,25 @@ html[data-theme="light"] .chip-evento-juego {
     display: block;
     height: 100%;
     background: linear-gradient(90deg, var(--acento), var(--turquesa));
+}
+
+.logro-progreso-fila {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 2px;
+}
+
+.logro-progreso-fila .mision-barra {
+    flex: 1;
+    height: 6px;
+}
+
+.logro-progreso-fila small {
+    font-family: var(--fuente-mono);
+    font-size: 0.72rem;
+    color: var(--texto-suave);
+    white-space: nowrap;
 }
 
 /* Ranking del juego */

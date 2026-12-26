@@ -93,7 +93,7 @@ const IMAN_BASE = 46;
 const RESPAWN_MS = 3000;
 const INMUNIDAD_RESPAWN_MS = 2200;
 const EMOTE_ENFRIAMIENTO_MS = 2400;
-const COMBO_VENTANA_MS = 5500;
+const COMBO_VENTANA_MS = 7500;
 
 // Bono cooperativo por jugar cerca de otros jugadores activos
 const RADIO_BONO_EQUIPO = 190;
@@ -152,6 +152,7 @@ const ZONAS = {
         nombre: 'Plaza Central',
         efecto: '+60% regeneración · Arena del Jefe',
         color: '#ff8419',
+        centro: [0, 0],
         regenMult: 1.6,
     },
     bosque: {
@@ -160,6 +161,7 @@ const ZONAS = {
         nombre: 'Bosque Brisa',
         efecto: '+10% velocidad · +20% ✨ en cristales',
         color: '#2dd4c5',
+        centro: [-500, -470],
         velMult: 1.10,
         chispasCristalMult: 1.20,
     },
@@ -169,6 +171,7 @@ const ZONAS = {
         nombre: 'Forja Chispa',
         efecto: '+12% daño · +15% XP en monstruos',
         color: '#fb923c',
+        centro: [500, -470],
         danioMult: 1.12,
         xpMonstruoMult: 1.15,
     },
@@ -178,6 +181,7 @@ const ZONAS = {
         nombre: 'Cima Estelar',
         efecto: '-15% recarga · Más Prismas Traviesos',
         color: '#a78bfa',
+        centro: [-500, 470],
         cdMult: 0.85,
         extraPrisma: true,
     },
@@ -187,11 +191,21 @@ const ZONAS = {
         nombre: 'Lago Cuarzo',
         efecto: '+25% imán y curación · Cristales ricos',
         color: '#38bdf8',
+        centro: [500, 470],
         imanMult: 1.25,
         curacionMult: 1.25,
         cristalesRicos: true,
     },
 };
+
+// Mini-evento cooperativo entre jefes: ilumina una zona exterior con gemas doradas y Prisma
+const DESTELLO_PRIMER_APARICION_MS = 75000;
+const DESTELLO_INTERVALO_MS = 70000;
+const DESTELLO_DURACION_MS = 26000;
+const DESTELLO_PULSO_MS = 5000;
+const DESTELLO_RADIO = 160;
+const DESTELLO_LLEGADA_XP = 15;
+const DESTELLO_LLEGADA_CHISPAS = 6;
 
 const ZONAS_LISTA = [ZONAS.plaza, ZONAS.bosque, ZONAS.forja, ZONAS.cima, ZONAS.lago];
 
@@ -375,12 +389,12 @@ const ASPECTOS = {
 // Escalera de recompensas de racha diaria (7 dias, hora de Bolivia)
 const RACHA_RECOMPENSAS = [
     { dia: 1, chispas: 15, xp: 0, etiqueta: '+15 ✨' },
-    { dia: 2, chispas: 25, xp: 0, etiqueta: '+25 ✨' },
+    { dia: 2, chispas: 25, xp: 25, etiqueta: '+25 ✨ · +25 XP' },
     { dia: 3, chispas: 35, xp: 50, aspecto: { cat: 'sombrero', id: 'bandana', nombre: 'Pañuelo Chispa' }, etiqueta: '+35 ✨ · Pañuelo' },
-    { dia: 4, chispas: 45, xp: 40, etiqueta: '+45 ✨ · +40 XP' },
-    { dia: 5, chispas: 55, xp: 80, etiqueta: '+55 ✨ · +80 XP' },
-    { dia: 6, chispas: 65, xp: 80, etiqueta: '+65 ✨ · +80 XP' },
-    { dia: 7, chispas: 100, xp: 140, aspecto: { cat: 'aura', id: 'solar', nombre: 'Aura Solar' }, etiqueta: '+100 ✨ · Aura Solar' },
+    { dia: 4, chispas: 45, xp: 65, etiqueta: '+45 ✨ · +65 XP' },
+    { dia: 5, chispas: 55, xp: 85, etiqueta: '+55 ✨ · +85 XP' },
+    { dia: 6, chispas: 65, xp: 110, etiqueta: '+65 ✨ · +110 XP' },
+    { dia: 7, chispas: 100, xp: 150, aspecto: { cat: 'aura', id: 'solar', nombre: 'Aura Solar' }, etiqueta: '+100 ✨ · Aura Solar' },
 ];
 
 // Bono automatico al completar las 3 misiones diarias del dia
@@ -418,6 +432,12 @@ const LOGROS = [
     { id: 'racha_3', titulo: 'Constante', desc: 'Alcanza una racha de 3 días seguidos', campo: 'mejorRacha', meta: 3, xp: 100, chispas: 55 },
     { id: 'racha_7', titulo: 'Leyenda Diaria', desc: 'Alcanza una racha de 7 días seguidos', campo: 'mejorRacha', meta: 7, xp: 260, chispas: 130 },
     { id: 'nivel_10', titulo: 'Chispín Veterano', desc: 'Alcanza el nivel 10', campo: 'nivel', meta: 10, xp: 200, chispas: 100 },
+    { id: 'viajero_valle', titulo: 'Viajero del Valle', desc: 'Explora las 5 zonas del mapa', campo: 'zonasExploradas', meta: 5, xp: 100, chispas: 55 },
+    { id: 'combo_10', titulo: 'Imparable', desc: 'Alcanza un combo ×10', campo: 'mejorCombo', meta: 10, xp: 130, chispas: 70 },
+    { id: 'caza_destello', titulo: 'Buscador de Destellos', desc: 'Participa en 3 Destellos de Zona', campo: 'destellos', meta: 3, xp: 120, chispas: 65 },
+    { id: 'cazacolosos_pro', titulo: 'Maestro Cazacolosos', desc: 'Derrota 5 Jefes Gigantes', campo: 'jefes', meta: 5, xp: 220, chispas: 110 },
+    { id: 'cofre_3', titulo: 'Fiel al Valle', desc: 'Abre 3 Cofres Diarios', campo: 'cofresDiarios', meta: 3, xp: 200, chispas: 100 },
+    { id: 'nivel_15', titulo: 'Leyenda del Valle', desc: 'Alcanza el nivel 15', campo: 'nivel', meta: 15, xp: 320, chispas: 160 },
 ];
 
 // Plantillas de misiones diarias (3 distintas cada dia segun hora de Bolivia)
@@ -428,6 +448,9 @@ const MISIONES_PLANTILLAS = [
     { id: 'jefe_danio', titulo: 'Golpea al Jefe Gigante', campo: 'jefeGolpes', meta: 8, xp: 110, chispas: 55 },
     { id: 'xp_dia', titulo: 'Gana experiencia', campo: 'xp', meta: 180, xp: 80, chispas: 40 },
     { id: 'emotes', titulo: 'Saluda con emotes', campo: 'emotes', meta: 3, xp: 45, chispas: 25 },
+    { id: 'zonas', titulo: 'Explora zonas del valle', campo: 'zonas', meta: 3, xp: 75, chispas: 35 },
+    { id: 'combos', titulo: 'Logra combos ×3', campo: 'combo3', meta: 2, xp: 85, chispas: 40 },
+    { id: 'cristales_esp', titulo: 'Recoge gemas naranjas o doradas', campo: 'cristalesEspeciales', meta: 6, xp: 90, chispas: 45 },
 ];
 
 // 5 tipos de monstruos originales con comportamientos distintos
@@ -510,11 +533,12 @@ const MONSTRUOS = {
 
 // Jefe gigante
 const JEFE_INTERVALO_MS = 150000; // cada 2m30s
-const JEFE_PRIMER_APARICION_MS = 32000; // primer jefe pronto para accion rapida
+const JEFE_PRIMER_APARICION_MS = 45000; // primer jefe tras adaptarse al movimiento y habilidades
 const JEFE_CONFIG = {
     radio: 64,
-    hpBase: 900,
-    hpPorJugador: 320,
+    hpBase: 550,
+    hpPorJugador: 420,
+    avisoPrevioSeg: 10,
     velocidad: 64,
     danioContacto: 22,
     danioOnda: 28,
@@ -550,6 +574,20 @@ function recompensaRacha(dia) {
     return RACHA_RECOMPENSAS[idx];
 }
 
+/** Devuelve el premio de racha de mañana sin prometer aspectos ya desbloqueados. */
+function siguienteRachaCuenta(cuenta) {
+    const actual = Number(cuenta && cuenta.racha && cuenta.racha.actual) || 1;
+    const base = recompensaRacha(Math.min(7, actual + 1));
+    if (base.aspecto && cuenta && cuenta.desbloqueados) {
+        const lista = cuenta.desbloqueados[base.aspecto.cat];
+        if (Array.isArray(lista) && lista.includes(base.aspecto.id)) {
+            const etiqueta = base.xp > 0 ? `+${base.chispas} ✨ · +${base.xp} XP` : `+${base.chispas} ✨`;
+            return { dia: base.dia, chispas: base.chispas, xp: base.xp, etiqueta };
+        }
+    }
+    return base;
+}
+
 function aspectoPorId(categoria, id) {
     if (typeof categoria !== 'string' || !Object.prototype.hasOwnProperty.call(ASPECTOS, categoria)) {
         return null;
@@ -557,6 +595,67 @@ function aspectoPorId(categoria, id) {
     const lista = ASPECTOS[categoria];
     if (!Array.isArray(lista)) return null;
     return lista.find((a) => a.id === id) || null;
+}
+
+/**
+ * Sincroniza los aspectos que corresponden al nivel (y opcionalmente a la racha)
+ * para que aparezcan desbloqueados al instante sin obligar a adivinar qué es gratis.
+ */
+function sincronizarDesbloqueosProgreso(cuenta, incluirRacha = false) {
+    const nuevos = [];
+    if (!cuenta || !cuenta.desbloqueados) return nuevos;
+    const nivel = Number(cuenta.nivel) || 1;
+    const mejorRacha = Number(cuenta.racha && cuenta.racha.mejor) || 1;
+    for (const [cat, lista] of Object.entries(ASPECTOS)) {
+        const tiene = cuenta.desbloqueados[cat];
+        if (!Array.isArray(tiene)) continue;
+        for (const asp of lista) {
+            if (tiene.includes(asp.id)) continue;
+            const cumpleNivel = asp.req.tipo === 'nivel' && nivel >= asp.req.valor;
+            const cumpleRacha = incluirRacha && asp.req.tipo === 'racha' && mejorRacha >= asp.req.valor;
+            if (cumpleNivel || cumpleRacha) {
+                tiene.push(asp.id);
+                nuevos.push({ cat, id: asp.id, nombre: asp.nombre });
+            }
+        }
+    }
+    return nuevos;
+}
+
+/** Resumen autoritativo de atributos base (mejoras + estilo Nv.5 + mascota equipada). */
+function atributosBaseCuenta(cuenta) {
+    const mejoras = (cuenta && cuenta.mejoras) || {};
+    const estilo = cuenta && typeof cuenta.estilo === 'string' && Object.prototype.hasOwnProperty.call(ESTILOS, cuenta.estilo)
+        ? ESTILOS[cuenta.estilo]
+        : null;
+    const mascId = cuenta && cuenta.equipado ? cuenta.equipado.mascota : 'ninguna';
+    const mascDef = ASPECTOS.mascota.find((m) => m.id === mascId);
+    const masc = (mascDef && mascDef.efecto) || {};
+
+    const maxHp = HP_BASE
+        + (mejoras.vitalidad || 0) * MEJORAS.vitalidad.porNivel
+        + (estilo ? (estilo.hpExtra || 0) : 0)
+        + (masc.hpExtra || 0);
+    const danio = Math.round(
+        ATAQUE_DANIO_BASE
+        * (1 + (mejoras.fuerza || 0) * MEJORAS.fuerza.porNivel)
+        * (estilo ? (estilo.danioMult || 1) : 1)
+        * (masc.danioMult || 1)
+    );
+    const velocidad = Math.round(
+        VELOCIDAD_BASE
+        * (1 + (mejoras.agilidad || 0) * MEJORAS.agilidad.porNivel)
+        * (estilo ? (estilo.velMult || 1) : 1)
+        * (masc.velMult || 1)
+    );
+    const iman = IMAN_BASE
+        + (mejoras.iman || 0) * MEJORAS.iman.porNivel
+        + (estilo ? (estilo.imanExtra || 0) : 0)
+        + (masc.imanExtra || 0);
+    const multRecarga = (1 - (mejoras.recarga || 0) * MEJORAS.recarga.porNivel) * (masc.cdMult || 1);
+    const recargaPct = Math.max(0, Math.round((1 - multRecarga) * 100));
+
+    return { danio, maxHp, velocidad, iman, recargaPct };
 }
 
 function catalogoPublico(eventoSemanal = null) {
@@ -576,7 +675,7 @@ function catalogoPublico(eventoSemanal = null) {
         eventoSemanal: eventoSemanal || EVENTOS_SEMANALES[0],
         aspectos: ASPECTOS,
         emotes: EMOTES,
-        logros: LOGROS.map(({ id, titulo, desc, meta, xp, chispas }) => ({ id, titulo, desc, meta, xp, chispas })),
+        logros: LOGROS.map(({ id, titulo, desc, campo, meta, xp, chispas }) => ({ id, titulo, desc, campo, meta, xp, chispas })),
         rachaRecompensas: RACHA_RECOMPENSAS,
         cofreDiario: COFRE_DIARIO,
     };
@@ -619,6 +718,13 @@ module.exports = {
     ESTILOS,
     ZONAS,
     ZONAS_LISTA,
+    DESTELLO_PRIMER_APARICION_MS,
+    DESTELLO_INTERVALO_MS,
+    DESTELLO_DURACION_MS,
+    DESTELLO_PULSO_MS,
+    DESTELLO_RADIO,
+    DESTELLO_LLEGADA_XP,
+    DESTELLO_LLEGADA_CHISPAS,
     EVENTOS_SEMANALES,
     HABILIDADES,
     MEJORAS,
@@ -636,7 +742,10 @@ module.exports = {
     xpParaSiguienteNivel,
     recompensaNivelChispas,
     recompensaRacha,
+    siguienteRachaCuenta,
     aspectoPorId,
+    sincronizarDesbloqueosProgreso,
+    atributosBaseCuenta,
     zonaEnPosicion,
     eventoSemanalParaSemana,
     catalogoPublico,
