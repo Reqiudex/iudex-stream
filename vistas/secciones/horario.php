@@ -4,18 +4,20 @@ declare(strict_types=1);
 ?>
 <section id="horario" class="seccion tarjeta-seccion revelable" aria-labelledby="titulo-horario">
     <div class="seccion-cabecera">
-        <span class="seccion-icono" aria-hidden="true">
-            <svg class="ic"><use href="#ic-calendario"/></svg>
-        </span>
-        <div>
-            <span class="seccion-ceja">Agenda semanal</span>
-            <h2 id="titulo-horario">Horario y reloj de Bolivia</h2>
-            <p class="seccion-desc">Directos programados a las 21:00 (GMT-4). El aviso de EN VIVO solo aparece cuando Iudex Studio confirma que empezó.</p>
+        <div class="seccion-cabecera-top">
+            <span class="seccion-icono" aria-hidden="true">
+                <svg class="ic"><use href="#ic-calendario"/></svg>
+            </span>
+            <div class="seccion-titulos">
+                <span class="seccion-ceja">Agenda semanal</span>
+                <h2 id="titulo-horario">Horario y reloj de Bolivia</h2>
+            </div>
         </div>
+        <p class="seccion-desc">Directos programados a las 21:00 (GMT-4). El aviso de EN VIVO solo aparece cuando Iudex Studio confirma que empezó.</p>
     </div>
 
     <div class="horario-rejilla">
-        <!-- Reloj de Bolivia + cuenta atras real a la agenda -->
+        <!-- Reloj de Bolivia + cuenta atrás real a la agenda -->
         <div class="reloj-panel">
             <div class="reloj-encabezado">
                 <svg class="ic ic-peq" aria-hidden="true"><use href="#ic-reloj"/></svg>
@@ -41,7 +43,6 @@ declare(strict_types=1);
                         rel="noopener noreferrer"
                         class="btn btn-vivo-inline"
                         id="btnDirectoReloj"
-                        <?= $enVivo ? '' : 'hidden' ?>
                     >
                         <svg class="ic" aria-hidden="true"><use href="#ic-vivo"/></svg>
                         <span>Entrar al directo</span>
@@ -51,7 +52,6 @@ declare(strict_types=1);
                         class="btn btn-secundario btn-compacto"
                         id="btnCompartirDirectoReloj"
                         data-compartir="directo"
-                        <?= $enVivo ? '' : 'hidden' ?>
                     >
                         <svg class="ic ic-peq" aria-hidden="true"><use href="#ic-compartir"/></svg>
                         <span>Compartir directo</span>
@@ -60,7 +60,7 @@ declare(strict_types=1);
             </div>
         </div>
 
-        <!-- Tabla semanal: 7 dias de agenda -->
+        <!-- Tabla semanal: 7 días de agenda -->
         <div class="tabla-envoltorio">
             <table class="tabla-agenda">
                 <thead>

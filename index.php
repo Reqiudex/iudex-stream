@@ -24,7 +24,8 @@ $hoyIndice = dia_de_hoy();
     <script>
         try {
             var d = document.documentElement;
-            var t = localStorage.getItem('iudex_tema');
+            var t = null;
+            try { t = localStorage.getItem('iudex_tema'); } catch (e) {}
             if (!t && window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) t = 'light';
             if (t === 'light') {
                 d.setAttribute('data-theme', 'light');

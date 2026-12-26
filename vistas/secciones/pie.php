@@ -2,23 +2,21 @@
 declare(strict_types=1);
 $enlaces = enlaces_contacto();
 ?>
-    <div class="separador-seccion" aria-hidden="true">
-        <span class="separador-linea"></span>
-        <svg class="separador-chispa" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.1 6.9L21 12l-6.9 3.1L12 22l-2.1-6.9L3 12l6.9-3.1L12 2z"/></svg>
-        <span class="separador-linea"></span>
-    </div>
+    <?= separador_seccion() ?>
 
     <!-- Fila de cierre: 2 columnas en escritorio (Apoyar + Contacto) -->
     <div class="fila-cierre">
-        <!-- Seccion Apoyar -->
+        <!-- Sección Apoyar -->
         <section id="apoyar" class="seccion tarjeta-seccion tarjeta-apoyar revelable" aria-labelledby="titulo-apoyar">
             <div class="seccion-cabecera">
-                <span class="seccion-icono" aria-hidden="true">
-                    <svg class="ic"><use href="#ic-corazon"/></svg>
-                </span>
-                <div>
-                    <span class="seccion-ceja">Apoyo voluntario</span>
-                    <h2 id="titulo-apoyar">Apoyar el canal</h2>
+                <div class="seccion-cabecera-top">
+                    <span class="seccion-icono" aria-hidden="true">
+                        <svg class="ic"><use href="#ic-corazon"/></svg>
+                    </span>
+                    <div class="seccion-titulos">
+                        <span class="seccion-ceja">Apoyo voluntario</span>
+                        <h2 id="titulo-apoyar">Apoyar el canal</h2>
+                    </div>
                 </div>
             </div>
 
@@ -51,17 +49,19 @@ $enlaces = enlaces_contacto();
             </div>
         </section>
 
-        <!-- Seccion Contacto y Colaboraciones -->
+        <!-- Sección Contacto y Colaboraciones -->
         <section id="contacto" class="seccion tarjeta-seccion revelable" aria-labelledby="titulo-contacto">
             <div class="seccion-cabecera">
-                <span class="seccion-icono seccion-icono-turquesa" aria-hidden="true">
-                    <svg class="ic"><use href="#ic-mensaje"/></svg>
-                </span>
-                <div>
-                    <span class="seccion-ceja">Contacto directo</span>
-                    <h2 id="titulo-contacto">Colaboraciones y contacto</h2>
-                    <p class="seccion-desc">¿Propuestas de directo, sugerencias o desarrollo web? Escríbeme por WhatsApp.</p>
+                <div class="seccion-cabecera-top">
+                    <span class="seccion-icono seccion-icono-turquesa" aria-hidden="true">
+                        <svg class="ic"><use href="#ic-mensaje"/></svg>
+                    </span>
+                    <div class="seccion-titulos">
+                        <span class="seccion-ceja">Contacto directo</span>
+                        <h2 id="titulo-contacto">Colaboraciones y contacto</h2>
+                    </div>
                 </div>
+                <p class="seccion-desc">¿Propuestas de directo, sugerencias o desarrollo web? Escríbeme por WhatsApp.</p>
             </div>
 
             <div class="contacto-rejilla">
@@ -119,13 +119,9 @@ $enlaces = enlaces_contacto();
             </div>
 
             <nav class="pie-enlaces" aria-label="Accesos rápidos del pie">
-                <a href="#inicio">Inicio</a>
-                <a href="#horario">Horario</a>
-                <a href="#juego">Valle Chispa</a>
-                <a href="#comunidad">Comunidad</a>
-                <a href="#galeria">Galería</a>
-                <a href="#apoyar">Apoyar</a>
-                <a href="#contacto">Contacto</a>
+                <?php foreach (enlaces_navegacion() as $nav): ?>
+                <a href="<?= e($nav['href']) ?>"><?= e($nav['texto']) ?></a>
+                <?php endforeach; ?>
             </nav>
 
             <div class="pie-utilidades">
@@ -147,7 +143,7 @@ $enlaces = enlaces_contacto();
     </div>
 </footer>
 
-<!-- Modal accesible de Donacion QR -->
+<!-- Modal accesible de Donación QR -->
 <div class="modal-donacion" id="donationModal" role="dialog" aria-modal="true" aria-labelledby="tituloDonar" hidden>
     <div class="modal-donacion-caja">
         <button type="button" class="modal-cerrar" id="btnCerrarDonacion" aria-label="Cerrar ventana de donación">
@@ -163,7 +159,7 @@ $enlaces = enlaces_contacto();
     </div>
 </div>
 
-<!-- Boton flotante Volver arriba -->
+<!-- Botón flotante Volver arriba -->
 <button
     type="button"
     class="btn-volver-arriba"
@@ -178,7 +174,7 @@ $enlaces = enlaces_contacto();
 <!-- Toast accesible para avisos de copia y compartir -->
 <div class="toast-aviso" id="toastAviso" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 
-<!-- Barra de navegacion inferior para celular -->
+<!-- Barra de navegación inferior para celular -->
 <nav class="barra-inferior" id="barraInferior" aria-label="Navegación móvil">
     <a href="#inicio" class="nav-movil-item" data-seccion="inicio">
         <svg class="ic" aria-hidden="true"><use href="#ic-inicio"/></svg>

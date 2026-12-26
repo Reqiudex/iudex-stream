@@ -77,6 +77,8 @@ const MAX_MONSTRUOS_MUNDO = 60;
 // Anti-AFK y topes anti-bot por minuto (inalcanzables por un jugador normal, frenan macros/bots)
 const AFK_INACTIVO_MS = 45000;
 const AFK_DESCONEXION_MS = 300000;
+const PAUSA_DESCONEXION_MS = 600000;
+const MAX_NIVEL = 9999;
 const MAX_XP_JUEGO_POR_MINUTO = 600; // x2 en directo = 1200/min (excluye jefes/misiones/logros/cofre)
 const MAX_CRISTALES_POR_MINUTO = 45;
 const MAX_KILLS_POR_MINUTO = 28;
@@ -109,6 +111,24 @@ const NIVEL_ESTILO = 5;
 const COSTO_CAMBIO_ESTILO = 40;
 const COOLDOWN_CAMBIO_ESTILO_MS = 15000;
 
+// Recompensas de sinergia cooperativa, esquive perfecto y cristal vital
+const CURACION_ALIADO_XP = 8;
+const CURACION_ALIADO_CHISPAS = 2;
+const ESQUIVE_XP = 8;
+const ESQUIVE_CHISPAS = 2;
+const ESQUIVE_REDUCCION_CD_MS = 1200;
+const RADIO_SALUDO_EQUIPO = 280;
+const VENTANA_SALUDO_EQUIPO_MS = 4500;
+const COOLDOWN_SALUDO_EQUIPO_MS = 25000;
+const SALUDO_EQUIPO_XP = 6;
+const SALUDO_EQUIPO_CHISPAS = 2;
+const SALUDO_EQUIPO_CURA = 10;
+const CRISTAL_VITAL_CURA = 22;
+const CRISTAL_VITAL_CURA_ALIADO = 12;
+const CRISTAL_VITAL_RADIO_ALIADO = 150;
+const DESTELLO_COOP_XP = 5;
+const DESTELLO_COOP_CHISPAS = 2;
+
 const ESTILOS = {
     cazador: {
         id: 'cazador',
@@ -123,12 +143,13 @@ const ESTILOS = {
         id: 'guardian',
         nombre: 'Guardián del Valle',
         rol: 'Soporte',
-        desc: '+35 de vida máx. · -15% daño recibido · Onda cura +50% más',
+        desc: '+35 de vida máx. · -15% daño recibido · Onda cura +50% más y recarga 10% más rápido',
         color: '#34d399',
         hpExtra: 35,
         reduccionDanio: 0.15,
         curacionMult: 1.5,
         radioCuracionExtra: 40,
+        cdNovaMult: 0.90,
     },
     explorador: {
         id: 'explorador',
@@ -183,7 +204,6 @@ const ZONAS = {
         color: '#a78bfa',
         centro: [-500, 470],
         cdMult: 0.85,
-        extraPrisma: true,
     },
     lago: {
         id: 'lago',
@@ -199,8 +219,8 @@ const ZONAS = {
 };
 
 // Mini-evento cooperativo entre jefes: ilumina una zona exterior con gemas doradas y Prisma
-const DESTELLO_PRIMER_APARICION_MS = 75000;
-const DESTELLO_INTERVALO_MS = 70000;
+const DESTELLO_PRIMER_APARICION_MS = 65000;
+const DESTELLO_INTERVALO_MS = 52000;
 const DESTELLO_DURACION_MS = 26000;
 const DESTELLO_PULSO_MS = 5000;
 const DESTELLO_RADIO = 160;
@@ -437,6 +457,8 @@ const LOGROS = [
     { id: 'caza_destello', titulo: 'Buscador de Destellos', desc: 'Participa en 3 Destellos de Zona', campo: 'destellos', meta: 3, xp: 120, chispas: 65 },
     { id: 'cazacolosos_pro', titulo: 'Maestro Cazacolosos', desc: 'Derrota 5 Jefes Gigantes', campo: 'jefes', meta: 5, xp: 220, chispas: 110 },
     { id: 'cofre_3', titulo: 'Fiel al Valle', desc: 'Abre 3 Cofres Diarios', campo: 'cofresDiarios', meta: 3, xp: 200, chispas: 100 },
+    { id: 'esquive_pro', titulo: 'Reflejos Chispa', desc: 'Logra 10 esquives perfectos con Impulso', campo: 'esquives', meta: 10, xp: 130, chispas: 70 },
+    { id: 'saludo_equipo', titulo: 'Alma Social', desc: 'Haz 5 saludos en equipo con emotes', campo: 'saludosEquipo', meta: 5, xp: 100, chispas: 55 },
     { id: 'nivel_15', titulo: 'Leyenda del Valle', desc: 'Alcanza el nivel 15', campo: 'nivel', meta: 15, xp: 320, chispas: 160 },
 ];
 
@@ -450,7 +472,9 @@ const MISIONES_PLANTILLAS = [
     { id: 'emotes', titulo: 'Saluda con emotes', campo: 'emotes', meta: 3, xp: 45, chispas: 25 },
     { id: 'zonas', titulo: 'Explora zonas del valle', campo: 'zonas', meta: 3, xp: 75, chispas: 35 },
     { id: 'combos', titulo: 'Logra combos ×3', campo: 'combo3', meta: 2, xp: 85, chispas: 40 },
-    { id: 'cristales_esp', titulo: 'Recoge gemas naranjas o doradas', campo: 'cristalesEspeciales', meta: 6, xp: 90, chispas: 45 },
+    { id: 'cristales_esp', titulo: 'Recoge gemas especiales', campo: 'cristalesEspeciales', meta: 6, xp: 90, chispas: 45 },
+    { id: 'destello_dia', titulo: 'Participa en Destellos de Zona', campo: 'destellos', meta: 2, xp: 100, chispas: 45 },
+    { id: 'esquives', titulo: 'Esquiva ataques con Impulso', campo: 'esquives', meta: 2, xp: 85, chispas: 40 },
 ];
 
 // 5 tipos de monstruos originales con comportamientos distintos
@@ -588,6 +612,16 @@ function siguienteRachaCuenta(cuenta) {
     return base;
 }
 
+/** Construye el aviso compacto de racha diaria compartido por bienvenida y cambio de día. */
+function formatearAvisoRacha(cuenta, cambio) {
+    const manana = siguienteRachaCuenta(cuenta);
+    const partes = [`¡Racha ${cuenta.racha.actual}d! +${cambio.bonoRacha} ✨`];
+    if (cambio.bonoRachaXp) partes.push(`+${cambio.bonoRachaXp} XP`);
+    if (cambio.aspectoRacha) partes.push(cambio.aspectoRacha);
+    partes.push(`Mañana: ${manana.etiqueta}`);
+    return partes.join(' · ');
+}
+
 function aspectoPorId(categoria, id) {
     if (typeof categoria !== 'string' || !Object.prototype.hasOwnProperty.call(ASPECTOS, categoria)) {
         return null;
@@ -695,6 +729,8 @@ module.exports = {
     MAX_MONSTRUOS_MUNDO,
     AFK_INACTIVO_MS,
     AFK_DESCONEXION_MS,
+    PAUSA_DESCONEXION_MS,
+    MAX_NIVEL,
     MAX_XP_JUEGO_POR_MINUTO,
     MAX_CRISTALES_POR_MINUTO,
     MAX_KILLS_POR_MINUTO,
@@ -715,6 +751,22 @@ module.exports = {
     NIVEL_ESTILO,
     COSTO_CAMBIO_ESTILO,
     COOLDOWN_CAMBIO_ESTILO_MS,
+    CURACION_ALIADO_XP,
+    CURACION_ALIADO_CHISPAS,
+    ESQUIVE_XP,
+    ESQUIVE_CHISPAS,
+    ESQUIVE_REDUCCION_CD_MS,
+    RADIO_SALUDO_EQUIPO,
+    VENTANA_SALUDO_EQUIPO_MS,
+    COOLDOWN_SALUDO_EQUIPO_MS,
+    SALUDO_EQUIPO_XP,
+    SALUDO_EQUIPO_CHISPAS,
+    SALUDO_EQUIPO_CURA,
+    CRISTAL_VITAL_CURA,
+    CRISTAL_VITAL_CURA_ALIADO,
+    CRISTAL_VITAL_RADIO_ALIADO,
+    DESTELLO_COOP_XP,
+    DESTELLO_COOP_CHISPAS,
     ESTILOS,
     ZONAS,
     ZONAS_LISTA,
@@ -743,6 +795,7 @@ module.exports = {
     recompensaNivelChispas,
     recompensaRacha,
     siguienteRachaCuenta,
+    formatearAvisoRacha,
     aspectoPorId,
     sincronizarDesbloqueosProgreso,
     atributosBaseCuenta,

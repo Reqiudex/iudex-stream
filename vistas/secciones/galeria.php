@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/** Dibuja una mini-escena SVG propia por categoria de la vitrina. */
+/** Dibuja una mini-escena SVG propia por categoría de la vitrina. */
 function arte_vitrina_svg(string $tipo): string
 {
     return match ($tipo) {
@@ -52,21 +52,23 @@ function arte_vitrina_svg(string $tipo): string
 }
 ?>
 <section id="galeria" class="seccion tarjeta-seccion revelable" aria-labelledby="titulo-galeria">
-    <div class="seccion-cabecera seccion-cabecera-con-estado">
-        <div class="seccion-cabecera-izq">
-            <span class="seccion-icono seccion-icono-turquesa" aria-hidden="true">
-                <svg class="ic"><use href="#ic-paleta"/></svg>
-            </span>
-            <div>
-                <span class="seccion-ceja">Vitrina comunitaria</span>
-                <h2 id="titulo-galeria">Galería de fanarts y saludos</h2>
-                <p class="seccion-desc">Muro abierto para los dibujos, pixel art, saludos y clips que la comunidad comparte en Discord y WhatsApp.</p>
+    <div class="seccion-cabecera">
+        <div class="seccion-cabecera-fila">
+            <div class="seccion-cabecera-top">
+                <span class="seccion-icono seccion-icono-turquesa" aria-hidden="true">
+                    <svg class="ic"><use href="#ic-paleta"/></svg>
+                </span>
+                <div class="seccion-titulos">
+                    <span class="seccion-ceja">Vitrina comunitaria</span>
+                    <h2 id="titulo-galeria">Galería de fanarts y saludos</h2>
+                </div>
             </div>
+            <a href="https://discord.gg/xwCzNw7set" target="_blank" rel="noopener noreferrer" class="btn btn-secundario btn-compacto">
+                <svg class="ic ic-peq" aria-hidden="true"><use href="#ic-enviar"/></svg>
+                <span>Enviar aporte</span>
+            </a>
         </div>
-        <a href="https://discord.gg/xwCzNw7set" target="_blank" rel="noopener noreferrer" class="btn btn-secundario btn-compacto">
-            <svg class="ic ic-peq" aria-hidden="true"><use href="#ic-enviar"/></svg>
-            <span>Enviar aporte</span>
-        </a>
+        <p class="seccion-desc">Muro abierto para los dibujos, pixel art, saludos y clips que la comunidad comparte en Discord y WhatsApp.</p>
     </div>
 
     <div class="galeria-tira" id="galleryContainer" role="list">

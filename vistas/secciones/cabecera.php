@@ -7,7 +7,7 @@ $horaHoy = $agenda[$hoyIndice]['hora'] ?? '21:00';
 ?>
 <a class="saltar-contenido" href="#contenido">Saltar al contenido principal</a>
 
-<!-- Escena atmosferica sutil dibujada en SVG puro (sin peticiones extra) -->
+<!-- Escena atmosférica sutil dibujada en SVG puro (sin peticiones extra) -->
 <div class="fondo-escena" aria-hidden="true">
     <svg class="fondo-escena-svg" viewBox="0 0 1440 460" preserveAspectRatio="xMidYMin slice" fill="none">
         <defs>
@@ -23,7 +23,7 @@ $horaHoy = $agenda[$hoyIndice]['hora'] ?? '21:00';
                 <stop offset="100%" stop-color="var(--turquesa)" stop-opacity="0"/>
             </linearGradient>
         </defs>
-        <!-- Lineas de constelacion andina -->
+        <!-- Líneas de constelación andina -->
         <path d="M90 112L242 64L394 128L572 78L746 132L954 58L1142 118L1354 74" stroke="url(#gradLineaConst)" stroke-width="1.2" stroke-dasharray="4 6"/>
         <circle cx="242" cy="64" r="2.6" fill="var(--acento)" opacity="0.55"/>
         <circle cx="572" cy="78" r="2.2" fill="var(--turquesa)" opacity="0.5"/>
@@ -50,13 +50,9 @@ $horaHoy = $agenda[$hoyIndice]['hora'] ?? '21:00';
         </a>
 
         <nav class="nav-escritorio" aria-label="Secciones principales">
-            <a href="#inicio">Inicio</a>
-            <a href="#horario">Horario</a>
-            <a href="#juego">Valle Chispa</a>
-            <a href="#comunidad">Comunidad</a>
-            <a href="#galeria">Galería</a>
-            <a href="#apoyar">Apoyar</a>
-            <a href="#contacto">Contacto</a>
+            <?php foreach (enlaces_navegacion() as $nav): ?>
+            <a href="<?= e($nav['href']) ?>"><?= e($nav['texto']) ?></a>
+            <?php endforeach; ?>
         </nav>
 
         <div class="barra-acciones">
@@ -101,7 +97,7 @@ $horaHoy = $agenda[$hoyIndice]['hora'] ?? '21:00';
 </header>
 
 <main id="contenido" class="marco contenido-principal">
-    <!-- Aviso grande de EN VIVO: aparece y desaparece solo segun api/studio.php -->
+    <!-- Aviso grande de EN VIVO: aparece y desaparece solo según api/studio.php -->
     <section
         class="banner-vivo"
         id="avisoEnVivo"
@@ -143,7 +139,7 @@ $horaHoy = $agenda[$hoyIndice]['hora'] ?? '21:00';
                 aria-label="Compartir enlace del directo"
             >
                 <svg class="ic ic-peq" aria-hidden="true"><use href="#ic-compartir"/></svg>
-                <span>Compartir directo</span>
+                <span>Compartir</span>
             </button>
         </div>
     </section>
@@ -192,22 +188,19 @@ $horaHoy = $agenda[$hoyIndice]['hora'] ?? '21:00';
                 </div>
 
                 <p class="hero-bio">
-                    Que tal? Soy Iudex, con i latina, por si no sabían, esta es mi web y mi espacio seguro, aqui pueden ver mis otras redes y cuanto falta para el próximo directo, mmm, pues, a parte de streamer por que me dio la gana, soy estudiante de ingeniería y hago mis propios programas, por ejemplo esta página hecha con codigo puro y mi propio sevidor web en casa.
+                    ¿Qué tal? Soy Iudex, con i latina, por si no sabían, esta es mi web y mi espacio seguro; aquí pueden ver mis otras redes y cuánto falta para el próximo directo. Mmm, pues, aparte de streamer porque me dio la gana, soy estudiante de ingeniería y hago mis propios programas, por ejemplo esta página hecha con código puro y mi propio servidor web en casa.
                 </p>
 
                 <div class="hero-ctas">
                     <a href="#juego" class="btn btn-primario">
                         <svg class="ic" aria-hidden="true"><use href="#ic-mando"/></svg>
                         <span>Jugar Valle Chispa</span>
+                        <span class="cta-bono-vivo" aria-hidden="true">×2</span>
                     </a>
                     <a href="https://www.tiktok.com/@reqiudex" target="_blank" rel="noopener noreferrer" class="btn btn-secundario">
                         <svg class="ic" aria-hidden="true"><use href="#ic-tiktok"/></svg>
                         <span>Perfil TikTok</span>
                     </a>
-                    <button type="button" class="btn btn-sutil" data-compartir="pagina">
-                        <svg class="ic ic-peq" aria-hidden="true"><use href="#ic-compartir"/></svg>
-                        <span>Compartir</span>
-                    </button>
                 </div>
             </div>
 
@@ -222,8 +215,8 @@ $horaHoy = $agenda[$hoyIndice]['hora'] ?? '21:00';
                     <div class="estado-compacto" id="estadoHero">
                         <span class="estado-punto<?= $enVivo ? ' es-vivo' : '' ?>" id="puntoEstadoHero" aria-hidden="true"></span>
                         <div class="estado-textos">
-                            <strong id="textoEstadoHero"><?= $enVivo ? 'En vivo ahora en TikTok' : 'Próximo directo en agenda (21:00 BO)' ?></strong>
-                            <span id="subEstadoHero"><?= $enVivo ? 'Confirmado por Iudex Studio · XP ×2' : 'Calculando cuenta atrás…' ?></span>
+                            <strong id="textoEstadoHero"><?= $enVivo ? 'En directo ahora en TikTok' : 'Fuera de directo' ?></strong>
+                            <span id="subEstadoHero"><?= $enVivo ? 'Confirmado por Studio · XP ×2 activo' : 'Calculando cuenta atrás…' ?></span>
                         </div>
                     </div>
 
@@ -239,14 +232,10 @@ $horaHoy = $agenda[$hoyIndice]['hora'] ?? '21:00';
                     </div>
 
                     <div class="cabina-acciones-live" id="cabinaAccionesLive" <?= $enVivo ? '' : 'hidden' ?>>
-                        <a href="https://www.tiktok.com/@reqiudex/live" target="_blank" rel="noopener noreferrer" class="btn btn-vivo-inline btn-compacto">
-                            <svg class="ic ic-peq" aria-hidden="true"><use href="#ic-vivo"/></svg>
-                            <span>Entrar ahora</span>
+                        <a href="#comunidad" class="btn btn-secundario btn-compacto btn-ancho">
+                            <svg class="ic ic-peq" aria-hidden="true"><use href="#ic-trofeo"/></svg>
+                            <span>Ver podio y regalos en vivo</span>
                         </a>
-                        <button type="button" class="btn btn-secundario btn-compacto" data-compartir="directo">
-                            <svg class="ic ic-peq" aria-hidden="true"><use href="#ic-compartir"/></svg>
-                            <span>Compartir vivo</span>
-                        </button>
                     </div>
                 </div>
 
@@ -285,8 +274,4 @@ $horaHoy = $agenda[$hoyIndice]['hora'] ?? '21:00';
         </div>
     </section>
 
-    <div class="separador-seccion" aria-hidden="true">
-        <span class="separador-linea"></span>
-        <svg class="separador-chispa" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.1 6.9L21 12l-6.9 3.1L12 22l-2.1-6.9L3 12l6.9-3.1L12 2z"/></svg>
-        <span class="separador-linea"></span>
-    </div>
+    <?= separador_seccion() ?>

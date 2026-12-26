@@ -7,13 +7,39 @@ function e(string $texto): string
     return htmlspecialchars($texto, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-/** Agrega ?v=<mtime> a recursos locales para evitar cache obsoleta. */
+/** Agrega ?v=<mtime> a recursos locales para evitar caché obsoleta. */
 function version_recurso(string $rutaRelativa): string
 {
     $limpia = ltrim($rutaRelativa, '/');
     $completa = dirname(__DIR__) . '/' . $limpia;
     $v = @filemtime($completa);
     return $limpia . '?v=' . ($v !== false ? (string) $v : '1');
+}
+
+/** Enlaces de navegación compartidos entre cabecera y pie. */
+function enlaces_navegacion(): array
+{
+    return [
+        ['href' => '#inicio', 'texto' => 'Inicio'],
+        ['href' => '#horario', 'texto' => 'Horario'],
+        ['href' => '#juego', 'texto' => 'Valle Chispa'],
+        ['href' => '#comunidad', 'texto' => 'Comunidad'],
+        ['href' => '#galeria', 'texto' => 'Galería'],
+        ['href' => '#apoyar', 'texto' => 'Apoyar'],
+        ['href' => '#contacto', 'texto' => 'Contacto'],
+    ];
+}
+
+/** Separador visual entre bloques principales. */
+function separador_seccion(): string
+{
+    return '<div class="separador-seccion" aria-hidden="true">'
+        . '<span class="separador-linea"></span>'
+        . '<svg class="separador-chispa" viewBox="0 0 24 24" fill="currentColor">'
+        . '<path d="M12 2l2.1 6.9L21 12l-6.9 3.1L12 22l-2.1-6.9L3 12l6.9-3.1L12 2z"/>'
+        . '</svg>'
+        . '<span class="separador-linea"></span>'
+        . '</div>';
 }
 
 /** Enlaces oficiales de redes y plataformas de Iudex (conservados intactos). */
@@ -95,7 +121,7 @@ function redes_iudex(): array
     ];
 }
 
-/** Icono SVG por dia de la semana (lunes=0 .. domingo=6). */
+/** Icono SVG por día de la semana (lunes=0 .. domingo=6). */
 function icono_agenda_dia(int $indice): string
 {
     $mapa = [
@@ -110,7 +136,7 @@ function icono_agenda_dia(int $indice): string
     return $mapa[$indice] ?? 'ic-calendario';
 }
 
-/** Enlaces de contacto y colaboraciones (numero y textos conservados). */
+/** Enlaces de contacto y colaboraciones (número y textos conservados). */
 function enlaces_contacto(): array
 {
     return [
@@ -145,7 +171,7 @@ function enlaces_contacto(): array
     ];
 }
 
-/** Categorias de la vitrina comunitaria (abierta a aportes por Discord y WhatsApp). */
+/** Categorías de la vitrina comunitaria (abierta a aportes por Discord y WhatsApp). */
 function tarjetas_galeria(): array
 {
     return [

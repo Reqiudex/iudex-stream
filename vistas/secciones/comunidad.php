@@ -1,37 +1,35 @@
 <?php
 declare(strict_types=1);
 ?>
-<div class="separador-seccion" aria-hidden="true">
-    <span class="separador-linea"></span>
-    <svg class="separador-chispa" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.1 6.9L21 12l-6.9 3.1L12 22l-2.1-6.9L3 12l6.9-3.1L12 2z"/></svg>
-    <span class="separador-linea"></span>
-</div>
+<?= separador_seccion() ?>
 
 <section class="seccion tarjeta-seccion comunidad revelable" id="comunidad" aria-labelledby="titulo-comunidad">
-    <div class="seccion-cabecera seccion-cabecera-con-estado">
-        <div class="seccion-cabecera-izq">
-            <span class="seccion-icono" aria-hidden="true">
-                <svg class="ic"><use href="#ic-trofeo"/></svg>
-            </span>
-            <div>
-                <span class="seccion-ceja">Comunidad en vivo</span>
-                <h2 id="titulo-comunidad">Comunidad y regalos del directo</h2>
-                <p class="seccion-desc">Rankings de apoyo y efectos de regalos sincronizados automáticamente desde Iudex Studio.</p>
+    <div class="seccion-cabecera">
+        <div class="seccion-cabecera-fila">
+            <div class="seccion-cabecera-top">
+                <span class="seccion-icono" aria-hidden="true">
+                    <svg class="ic"><use href="#ic-trofeo"/></svg>
+                </span>
+                <div class="seccion-titulos">
+                    <span class="seccion-ceja">Comunidad en vivo</span>
+                    <h2 id="titulo-comunidad">Comunidad y regalos del directo</h2>
+                </div>
             </div>
+            <span class="chip chip-neutro chip-sync" id="studioSyncChip">
+                <span class="sync-punto" aria-hidden="true"></span>
+                <span id="studioSyncTexto">Esperando directo</span>
+            </span>
         </div>
-        <span class="chip chip-neutro chip-sync" id="studioSyncChip">
-            <span class="sync-punto" aria-hidden="true"></span>
-            <span id="studioSyncTexto">Esperando directo</span>
-        </span>
+        <p class="seccion-desc">Rankings de apoyo y efectos de regalos sincronizados automáticamente desde Iudex Studio.</p>
     </div>
 
-    <!-- Vista cuidada mientras Iudex Studio aun no comparte rankings ni regalos -->
+    <!-- Vista cuidada mientras Iudex Studio aún no comparte rankings ni regalos -->
     <div class="comunidad-espera" id="comunidadEspera">
         <div class="comunidad-hub">
             <div class="comunidad-vitrina">
                 <div class="comunidad-ilustracion" aria-hidden="true">
                     <svg viewBox="0 0 260 120" fill="none">
-                        <!-- Constelacion y chispas -->
+                        <!-- Constelación y chispas -->
                         <circle cx="40" cy="24" r="2.2" fill="var(--acento)" opacity="0.65"/>
                         <circle cx="218" cy="28" r="2.4" fill="var(--turquesa)" opacity="0.7"/>
                         <path d="M126 12l2.2 5.8L134 20l-5.8 2.2L126 28l-2.2-5.8L118 20l5.8-2.2L126 12z" fill="var(--dorado)"/>
@@ -42,8 +40,8 @@ declare(strict_types=1);
                         <text x="70" y="90" text-anchor="middle" fill="var(--texto-suave)" font-size="14" font-weight="800" font-family="monospace">2</text>
                         <text x="130" y="80" text-anchor="middle" fill="var(--acento)" font-size="18" font-weight="900" font-family="monospace">1</text>
                         <text x="190" y="96" text-anchor="middle" fill="var(--texto-suave)" font-size="14" font-weight="800" font-family="monospace">3</text>
-                        <!-- Corazon y diamante flotando -->
-                        <circle cx="70" cy="48" r="10" fill="var(--vivo-suave)" stroke="var(--vivo)" stroke-width="1.4"/>
+                        <!-- Corazón y diamante flotando -->
+                        <circle cx="70" cy="48" r="10" fill="var(--vivo-suave)" stroke="var(--vivo-brillo)" stroke-width="1.4"/>
                         <circle cx="190" cy="58" r="10" fill="var(--turquesa-suave)" stroke="var(--turquesa)" stroke-width="1.4"/>
                     </svg>
                 </div>

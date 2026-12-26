@@ -65,12 +65,18 @@ function texto_limpio(mixed $v, int $max): string
 
 function entero_limpio(mixed $v): int
 {
-    return is_int($v) || is_float($v) ? (int) max(0, min($v, 1e15)) : 0;
+    if (is_int($v)) {
+        return (int) max(0, min($v, 1000000000000000));
+    }
+    if (is_float($v) && is_finite($v)) {
+        return (int) max(0, min($v, 1e15));
+    }
+    return 0;
 }
 
 function imagen_limpia(mixed $v): ?string
 {
-    if (!is_string($v) || strlen($v) > 2000 || !str_starts_with($v, 'https://')) {
+    if (!is_string($v) || strlen($v) > 2000 || !str_starts_with($v, 'https://') || preg_match('/[\p{Cc}\s]/u', $v) === 1) {
         return null;
     }
     return filter_var($v, FILTER_VALIDATE_URL) ? $v : null;
@@ -86,8 +92,13 @@ function limpiar_foto(mixed $v): ?array
     foreach (['likes', 'diamantes'] as $medida) {
         foreach (['hoy', 'semana', 'mes', 'total'] as $periodo) {
             $lista = [];
-            $entra = $v['ranking'][$medida][$periodo] ?? [];
+            $entra = (is_array($v['ranking'] ?? null) && is_array($v['ranking'][$medida] ?? null))
+                ? ($v['ranking'][$medida][$periodo] ?? [])
+                : [];
             foreach (array_slice(is_array($entra) ? array_values($entra) : [], 0, MAX_PUESTOS) as $x) {
+                if (!is_array($x)) {
+                    continue;
+                }
                 $nombre = texto_limpio($x['nombre'] ?? null, 40);
                 $valor = entero_limpio($x['valor'] ?? null);
                 if ($nombre === '' || $valor === 0) {
@@ -106,6 +117,9 @@ function limpiar_foto(mixed $v): ?array
     }
     $regalos = $v['regalos'] ?? [];
     foreach (array_slice(is_array($regalos) ? array_values($regalos) : [], 0, MAX_REGALOS) as $x) {
+        if (!is_array($x)) {
+            continue;
+        }
         $regalo = texto_limpio($x['regalo'] ?? null, 60);
         $que = texto_limpio($x['que'] ?? null, 120);
         if ($regalo === '' || $que === '') {
@@ -122,17 +136,42 @@ function limpiar_foto(mixed $v): ?array
     return $foto;
 }
 
-/** Guarda de una sola vez: quien lee nunca ve un archivo a medias. */
+/** Guarda de una sola vez con sincronización a disco: quien lee nunca ve un archivo a medias ni vacío tras reinicio. */
 function guardar_foto(array $foto, ?int $ahora = null): bool
 {
     $archivo = archivo_de_datos();
-    $temporal = $archivo . '.' . bin2hex(random_bytes(6));
-    $texto = json_encode(['recibido' => $ahora ?? time()] + $foto, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    if ($texto === false || @file_put_contents($temporal, $texto) !== strlen($texto)) {
-        @unlink($temporal);
+    $carpeta = dirname($archivo);
+    if (!is_dir($carpeta) && !@mkdir($carpeta, 0750, true) && !is_dir($carpeta)) {
         return false;
     }
-    if (!@rename($temporal, $archivo)) {
+    $temporal = $archivo . '.' . bin2hex(random_bytes(6)) . '.tmp';
+    $texto = json_encode(['recibido' => $ahora ?? time()] + $foto, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($texto === false) {
+        return false;
+    }
+    $fp = @fopen($temporal, 'wb');
+    if ($fp === false) {
+        return false;
+    }
+    $escrito = 0;
+    $total = strlen($texto);
+    $ok = true;
+    while ($escrito < $total) {
+        $n = @fwrite($fp, substr($texto, $escrito));
+        if ($n === false || $n === 0) {
+            $ok = false;
+            break;
+        }
+        $escrito += $n;
+    }
+    if ($ok) {
+        $ok = @fflush($fp);
+        if ($ok && function_exists('fsync')) {
+            @fsync($fp);
+        }
+    }
+    @fclose($fp);
+    if (!$ok || !@rename($temporal, $archivo)) {
         @unlink($temporal);
         return false;
     }
@@ -148,12 +187,15 @@ function estado_publico(?int $ahora = null): array
     if (!is_array($v)) {
         return ['conectado' => false, 'en_vivo' => false, 'ranking' => null, 'regalos' => []];
     }
-    $conectado = $ahora - (int) ($v['recibido'] ?? 0) < VIGENCIA_S;
+    $recibido = is_int($v['recibido'] ?? null) || (is_float($v['recibido'] ?? null) && is_finite($v['recibido']))
+        ? (int) $v['recibido']
+        : 0;
+    $conectado = $recibido > 0 && ($ahora - $recibido) < VIGENCIA_S;
     return [
         'conectado' => $conectado,
         'en_vivo' => $conectado && ($v['en_vivo'] ?? false) === true,
-        'ranking' => $v['ranking'] ?? null,
-        'regalos' => $v['regalos'] ?? [],
+        'ranking' => is_array($v['ranking'] ?? null) ? $v['ranking'] : null,
+        'regalos' => is_array($v['regalos'] ?? null) ? $v['regalos'] : [],
     ];
 }
 
@@ -185,7 +227,11 @@ function avisar_directo(bool $enVivo, ?int $ahora = null, ?callable $enviar = nu
         return false;
     }
     $ahora ??= time();
-    $f = @fopen(dirname(archivo_de_datos()) . '/aviso.json', 'c+');
+    $carpeta = dirname(archivo_de_datos());
+    if (!is_dir($carpeta) && !@mkdir($carpeta, 0750, true) && !is_dir($carpeta)) {
+        return false;
+    }
+    $f = @fopen($carpeta . '/aviso.json', 'c+');
     if ($f === false) {
         return false;
     }
@@ -195,10 +241,13 @@ function avisar_directo(bool $enVivo, ?int $ahora = null, ?callable $enviar = nu
             return false;
         }
         $v = json_decode((string) stream_get_contents($f), true);
+        if (!is_array($v)) {
+            $v = [];
+        }
         $visto = (int) ($v['visto'] ?? 0);
         $intento = (int) ($v['intento'] ?? 0);
         $aviso = false;
-        if ($ahora - $visto < PAUSA_AVISO_S) {
+        if ($visto > 0 && $ahora - $visto < PAUSA_AVISO_S) {
             $visto = $ahora;
         } elseif ($ahora - $intento >= REINTENTO_AVISO_S) {
             $intento = $ahora;
@@ -214,6 +263,11 @@ function avisar_directo(bool $enVivo, ?int $ahora = null, ?callable $enviar = nu
         rewind($f);
         ftruncate($f, 0);
         fwrite($f, json_encode(['visto' => $visto, 'intento' => $intento]));
+        fflush($f);
+        if (function_exists('fsync')) {
+            @fsync($f);
+        }
+        flock($f, LOCK_UN);
         return $aviso;
     } finally {
         fclose($f);

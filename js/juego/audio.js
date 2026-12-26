@@ -43,22 +43,86 @@
     ];
     const CAMPANAS_PENTA = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50];
 
-    function asegurarContexto(paraMusica = false) {
+    function asegurarContexto(paraMusica = false, intentarResume = true) {
         if (!paraMusica && !activo) return null;
         if (paraMusica && !musicaActiva) return null;
+        if (ctx && ctx.state === 'closed') {
+            ctx = null;
+            musicaBus = null;
+        }
         if (!ctx) {
             const Ctx = window.AudioContext || window.webkitAudioContext;
             if (!Ctx) return null;
             try {
                 ctx = new Ctx();
+                if (typeof ctx.addEventListener === 'function') {
+                    const inst = ctx;
+                    inst.addEventListener('statechange', () => {
+                        if (inst !== ctx) return;
+                        if (inst.state === 'running') {
+                            if (puedeSonarMusica() && !musicaTimer) programarBucleMusica();
+                        } else if (inst.state === 'interrupted' || inst.state === 'suspended') {
+                            if (musicaTimer) {
+                                clearInterval(musicaTimer);
+                                musicaTimer = null;
+                            }
+                        }
+                    });
+                }
             } catch {
                 return null;
             }
         }
-        if (ctx.state === 'suspended') {
-            ctx.resume().catch(() => {});
+        if (intentarResume && ctx.state !== 'running' && typeof ctx.resume === 'function') {
+            try {
+                const p = ctx.resume();
+                if (p && typeof p.catch === 'function') p.catch(() => {});
+            } catch {
+                // WebView restringido.
+            }
         }
         return ctx;
+    }
+
+    function puedeSonarMusica() {
+        return musicaDeseada && musicaActiva && !musicaPausada && !document.hidden;
+    }
+
+    function guardarPreferencia(clave, valor) {
+        try {
+            localStorage.setItem(clave, valor ? '1' : '0');
+        } catch {
+            // Sin almacenamiento disponible.
+        }
+    }
+
+    function desconectarAlTerminar(osc, g) {
+        osc.onended = () => {
+            osc.onended = null;
+            try { osc.disconnect(); } catch { /* ignore */ }
+            try { g.disconnect(); } catch { /* ignore */ }
+        };
+    }
+
+    function reanudarYProgramar(c = null) {
+        if (!puedeSonarMusica()) return;
+        const ctxUso = c || asegurarContexto(true, false);
+        if (!ctxUso) return;
+        if (ctxUso.state === 'running') {
+            programarBucleMusica();
+            return;
+        }
+        if (ctxUso.state !== 'closed' && typeof ctxUso.resume === 'function') {
+            try {
+                Promise.resolve(ctxUso.resume())
+                    .then(() => {
+                        if (ctxUso === ctx && ctxUso.state === 'running') programarBucleMusica();
+                    })
+                    .catch(() => {});
+            } catch {
+                // WebView sin promesa en resume().
+            }
+        }
     }
 
     function asegurarBusMusica(c) {
@@ -86,7 +150,7 @@
     }
 
     function tocarAcordeAmbiental() {
-        if (!musicaActiva || !musicaDeseada || musicaPausada || document.hidden) return;
+        if (!puedeSonarMusica()) return;
         const c = asegurarContexto(true);
         if (!c || c.state !== 'running') return;
         const bus = asegurarBusMusica(c);
@@ -118,6 +182,7 @@
                 g.gain.exponentialRampToValueAtTime(0.0001, ahora + durAcorde);
                 osc.connect(g);
                 g.connect(bus.master);
+                desconectarAlTerminar(osc, g);
                 osc.start(ahora);
                 osc.stop(ahora + durAcorde + 0.08);
             }
@@ -136,6 +201,7 @@
                 g.gain.exponentialRampToValueAtTime(0.0001, tNota + 1.35);
                 osc.connect(g);
                 g.connect(bus.master);
+                desconectarAlTerminar(osc, g);
                 osc.start(tNota);
                 osc.stop(tNota + 1.45);
             }
@@ -147,8 +213,7 @@
     }
 
     function programarBucleMusica() {
-        if (musicaTimer) return;
-        if (!musicaActiva || !musicaDeseada || musicaPausada || document.hidden) return;
+        if (musicaTimer || !puedeSonarMusica()) return;
         tocarAcordeAmbiental();
         musicaTimer = setInterval(tocarAcordeAmbiental, 4200);
     }
@@ -169,14 +234,22 @@
         }
     }
 
+    function suspenderEnFondo() {
+        silenciarBusSuave();
+        if (ctx && ctx.state === 'running' && typeof ctx.suspend === 'function') {
+            try {
+                const p = ctx.suspend();
+                if (p && typeof p.catch === 'function') p.catch(() => {});
+            } catch {
+                // Ignora WebViews que no soportan suspend().
+            }
+        }
+    }
+
     function iniciarMusica() {
         musicaDeseada = true;
         musicaPausada = false;
-        if (!musicaActiva || document.hidden) return;
-        const c = asegurarContexto(true);
-        if (c && c.state === 'running') {
-            programarBucleMusica();
-        }
+        reanudarYProgramar();
     }
 
     function detenerMusica() {
@@ -187,12 +260,10 @@
     function pausarMusica(pausar) {
         musicaPausada = Boolean(pausar);
         if (musicaPausada) {
-            silenciarBusSuave();
-        } else if (musicaDeseada && musicaActiva && !document.hidden) {
-            const c = asegurarContexto(true);
-            if (c && c.state === 'running') {
-                programarBucleMusica();
-            }
+            if (document.hidden) suspenderEnFondo();
+            else silenciarBusSuave();
+        } else {
+            reanudarYProgramar();
         }
     }
 
@@ -203,35 +274,26 @@
 
     function activarMusica(estado) {
         musicaActiva = Boolean(estado);
-        try {
-            localStorage.setItem(CLAVE_MUSICA, musicaActiva ? '1' : '0');
-        } catch {
-            // Sin almacenamiento.
-        }
+        guardarPreferencia(CLAVE_MUSICA, musicaActiva);
         if (musicaActiva) {
-            const c = asegurarContexto(true);
-            if (musicaDeseada && !musicaPausada && !document.hidden && c) {
-                if (c.state === 'running') {
-                    programarBucleMusica();
-                } else {
-                    c.resume().then(() => programarBucleMusica()).catch(() => {});
-                }
-            }
+            reanudarYProgramar();
         } else {
             silenciarBusSuave();
         }
     }
 
     function desbloquear() {
-        const c = asegurarContexto(!activo && musicaActiva);
-        if (!c) return null;
-        if (musicaDeseada && musicaActiva && !musicaPausada && !document.hidden) {
-            if (c.state === 'running') {
+        if (!activo && !musicaActiva) return null;
+        if (ctx && ctx.state === 'running') {
+            if (puedeSonarMusica() && !musicaTimer) {
                 programarBucleMusica();
-            } else {
-                c.resume().then(() => programarBucleMusica()).catch(() => {});
             }
+            return ctx;
         }
+        const conMusica = puedeSonarMusica();
+        const c = asegurarContexto(!activo && musicaActiva, !conMusica);
+        if (!c) return null;
+        if (conMusica) reanudarYProgramar(c);
         return c;
     }
 
@@ -258,6 +320,7 @@
             gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duracion);
             osc.connect(gain);
             gain.connect(c.destination);
+            desconectarAlTerminar(osc, gain);
             osc.start(t0);
             osc.stop(t0 + duracion + 0.02);
         } catch {
@@ -304,6 +367,16 @@
             case 'impulso':
                 tono(c, 'triangle', 260, 680, 0.16, 0.068);
                 break;
+            case 'esquive':
+                if (!permitido('esquive', 180)) return;
+                tono(c, 'triangle', 587, 1046, 0.13, 0.06, 0);
+                tono(c, 'sine', 880, 1318, 0.14, 0.048, 0.055);
+                break;
+            case 'saludo':
+                if (!permitido('saludo', 220)) return;
+                tono(c, 'sine', 659, 880, 0.12, 0.052, 0);
+                tono(c, 'triangle', 988, 1318, 0.16, 0.048, 0.08);
+                break;
             case 'nova':
                 tono(c, 'sine', 220, 540, 0.24, 0.075);
                 tono(c, 'triangle', 440, 880, 0.22, 0.048, 0.04);
@@ -319,6 +392,7 @@
                 tono(c, 'sine', 1175, 1175, 0.22, 0.065, 0.17);
                 break;
             case 'nivel':
+                if (!permitido('nivel', 450)) return;
                 tono(c, 'triangle', 523, 523, 0.11, 0.068, 0);
                 tono(c, 'triangle', 659, 659, 0.11, 0.068, 0.085);
                 tono(c, 'triangle', 784, 784, 0.13, 0.072, 0.17);
@@ -359,12 +433,24 @@
 
     function activar(estado) {
         activo = Boolean(estado);
-        try {
-            localStorage.setItem(CLAVE_SONIDO, activo ? '1' : '0');
-        } catch {
-            // Sin almacenamiento.
-        }
+        guardarPreferencia(CLAVE_SONIDO, activo);
         if (activo) asegurarContexto(false);
+    }
+
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                suspenderEnFondo();
+            } else {
+                reanudarYProgramar();
+            }
+        });
+    }
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('pagehide', suspenderEnFondo);
+        window.addEventListener('pageshow', () => {
+            if (!document.hidden) reanudarYProgramar();
+        });
     }
 
     window.ValleAudio = {

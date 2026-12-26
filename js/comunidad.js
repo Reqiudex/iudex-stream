@@ -17,7 +17,7 @@
     let periodo = 'semana';
     let usuarioEligioPeriodo = false;
 
-    // Los nombres los escribe el publico: siempre textContent, nunca innerHTML.
+    // Los nombres los escribe el público: siempre textContent, nunca innerHTML.
     function nodo(etiqueta, clase, texto) {
         const n = document.createElement(etiqueta);
         if (clase) n.className = clase;
@@ -35,9 +35,18 @@
         return svg;
     }
 
-    function imagen(url, clase, reemplazoTexto, iconoFallback, tamano) {
+    function tonoInicial(texto) {
+        let h = 0;
+        for (const ch of String(texto || '')) {
+            h = (h * 33 + ch.codePointAt(0)) >>> 0;
+        }
+        return `av-tono-${h % 5}`;
+    }
+
+    function imagen(url, clase, reemplazoTexto, iconoFallback, tamano, claveTono = '') {
         const vacio = () => {
-            const n = nodo('span', `${clase} sin-imagen`);
+            const tono = iconoFallback ? '' : ` ${tonoInicial(claveTono || reemplazoTexto)}`;
+            const n = nodo('span', `${clase} sin-imagen${tono}`);
             n.setAttribute('aria-hidden', 'true');
             if (iconoFallback) {
                 n.append(iconoSvg(iconoFallback));
@@ -133,22 +142,22 @@
 
         lista.replaceChildren(...filas.map((x) => {
             const li = nodo('li', `puesto puesto-${x.puesto}`);
-            const num = nodo('span', 'puesto-numero');
-            if (x.puesto <= 3) {
-                num.append(iconoSvg('ic-medalla'));
+            const esPodio = x.puesto >= 1 && x.puesto <= 3;
+            const num = nodo('span', esPodio ? 'puesto-numero puesto-medalla' : 'puesto-numero', `${x.puesto}`);
+            if (esPodio) {
+                num.setAttribute('aria-label', `Puesto ${x.puesto}`);
                 num.title = `Puesto ${x.puesto}`;
-            } else {
-                num.textContent = `${x.puesto}`;
             }
             const valor = nodo('span', 'puesto-valor');
+            const numValor = Number(x.valor) || 0;
             valor.append(
-                document.createTextNode(x.valor.toLocaleString('es-BO')),
+                document.createTextNode(numValor.toLocaleString('es-BO')),
                 iconoSvg(idIcono, claseIcono)
             );
             const inicial = ([...(x.nombre || '?')][0] || '?').toUpperCase();
             li.append(
                 num,
-                imagen(x.avatar, 'puesto-foto', inicial, null, 36),
+                imagen(x.avatar, 'puesto-foto', inicial, null, 36, x.nombre),
                 nodo('span', 'puesto-nombre', x.nombre),
                 valor
             );
@@ -171,10 +180,11 @@
                 nodo('span', '', x.que)
             );
             li.append(imagen(x.imagen, 'regalo-foto', '', 'ic-regalo', 42), texto);
-            if (x.diamantes) {
+            const numDiamantes = Number(x.diamantes) || 0;
+            if (numDiamantes > 0) {
                 const precio = nodo('span', 'regalo-precio');
                 precio.append(
-                    document.createTextNode(x.diamantes.toLocaleString('es-BO')),
+                    document.createTextNode(numDiamantes.toLocaleString('es-BO')),
                     iconoSvg('ic-diamante', 'ic-diamante-acento')
                 );
                 li.append(precio);
@@ -222,28 +232,96 @@
         });
     }
 
-    async function traer() {
-        if (document.hidden && datos) return;
+    let primerIntentoHecho = false;
+    let enCurso = false;
+    let reqSeq = 0;
+    let ultimoJson = '';
+    let ultimoEtag = '';
+    let controladorActivo = null;
+    let refrescoPendiente = false;
+
+    function abortarPeticionActiva() {
+        if (controladorActivo) {
+            try { controladorActivo.abort(); } catch { /* ignore */ }
+            controladorActivo = null;
+        }
+    }
+
+    async function traer(forzar = false) {
+        if (!forzar && document.hidden && primerIntentoHecho) return;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+        if (enCurso && !forzar) return;
+        abortarPeticionActiva();
+
+        primerIntentoHecho = true;
+        refrescoPendiente = false;
+        enCurso = true;
+        const miSeq = ++reqSeq;
+        const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        controladorActivo = ctrl;
+        const timerAbort = ctrl ? setTimeout(() => ctrl.abort(), 10000) : null;
+
         try {
-            const r = await fetch('api/studio.php', { cache: 'no-store' });
+            const opciones = { cache: 'no-store' };
+            if (ctrl) opciones.signal = ctrl.signal;
+            if (ultimoEtag) opciones.headers = { 'If-None-Match': ultimoEtag };
+            const r = await fetch('api/studio.php', opciones);
+            if (miSeq !== reqSeq) return;
+            if (r.status === 304) return;
             if (!r.ok) return;
+            const etag = r.headers && typeof r.headers.get === 'function' ? r.headers.get('etag') : '';
             const nuevos = await r.json();
+            if (!nuevos || typeof nuevos !== 'object' || miSeq !== reqSeq) return;
+            if (etag) ultimoEtag = etag;
             const enVivo = nuevos.en_vivo === true;
             window.iudexEnVivo = enVivo;
             window.dispatchEvent(new CustomEvent('iudex:studio', {
                 detail: { enVivo, conectado: nuevos.conectado === true },
             }));
-            const cambio = JSON.stringify(nuevos) !== JSON.stringify(datos);
+            const nuevoJson = JSON.stringify(nuevos);
+            const cambio = nuevoJson !== ultimoJson;
+            ultimoJson = nuevoJson;
             datos = nuevos;
             if (cambio) pintar();
         } catch {
-            // Sin conexion: se conserva lo ultimo mostrado.
+            // Sin conexión o solicitud cancelada: se conserva lo último mostrado.
+        } finally {
+            if (timerAbort) clearTimeout(timerAbort);
+            if (controladorActivo === ctrl) controladorActivo = null;
+            if (miSeq === reqSeq) enCurso = false;
         }
     }
 
-    traer();
-    setInterval(traer, 20000);
+    traer(false);
+    setInterval(() => traer(false), 20000);
     document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) traer();
+        if (document.hidden) {
+            abortarPeticionActiva();
+            enCurso = false;
+        } else {
+            const forzarAhora = refrescoPendiente;
+            refrescoPendiente = false;
+            traer(forzarAhora);
+        }
+    });
+    window.addEventListener('online', () => {
+        if (document.hidden) {
+            refrescoPendiente = true;
+        } else {
+            traer(true);
+        }
+    });
+    window.addEventListener('pagehide', () => {
+        abortarPeticionActiva();
+        enCurso = false;
+    });
+    window.addEventListener('pageshow', (ev) => {
+        if (ev && ev.persisted) {
+            if (document.hidden) {
+                refrescoPendiente = true;
+            } else {
+                traer(true);
+            }
+        }
     });
 })();

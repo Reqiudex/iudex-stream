@@ -210,10 +210,10 @@ function validarOrigen(req, origenesPermitidos = null) {
     }
 
     const lista = Array.isArray(origenesPermitidos) && origenesPermitidos.length > 0
-        ? origenesPermitidos.map((s) => String(s).trim().toLowerCase()).filter(Boolean)
+        ? origenesPermitidos.map((s) => String(s).trim().toLowerCase().replace(/\/+$/, '')).filter(Boolean)
         : (process.env.JUEGO_ORIGENES || '')
             .split(',')
-            .map((s) => s.trim().toLowerCase())
+            .map((s) => s.trim().toLowerCase().replace(/\/+$/, ''))
             .filter(Boolean);
 
     if (lista.length > 0) {
@@ -295,22 +295,48 @@ class ControladorIp {
         }
     }
 
-    _consumirGlobal(lista, maximo, ventanaMs, ahoraMs) {
+    _podarGlobal(lista, ventanaMs, ahoraMs) {
         let corte = 0;
-        while (corte < lista.length && ahoraMs - lista[corte] >= ventanaMs) {
+        while (corte < lista.length && (ahoraMs - lista[corte] >= ventanaMs || lista[corte] > ahoraMs + 60000)) {
             corte++;
         }
         if (corte > 0) lista.splice(0, corte);
-        if (lista.length >= maximo) return false;
-        lista.push(ahoraMs);
+    }
+
+    /**
+     * Comprueba primero el límite por IP y luego el global antes de consumir cualquiera de los dos.
+     * Evita que una sola IP saturada agote la cuota global del resto de jugadores.
+     */
+    _consumirPorIpYGlobal(mapa, ip, maxIp, ventanaIpMs, listaGlobal, maxGlobal, ventanaGlobalMs, ahoraMs) {
+        if (mapa.size > 500) {
+            this.limpiar(ahoraMs);
+        }
+        const marcas = (mapa.get(ip) || []).filter((t) => ahoraMs >= t && ahoraMs - t < ventanaIpMs);
+        if (marcas.length >= maxIp) {
+            mapa.set(ip, marcas);
+            return false;
+        }
+        this._podarGlobal(listaGlobal, ventanaGlobalMs, ahoraMs);
+        if (listaGlobal.length >= maxGlobal) {
+            if (marcas.length > 0) mapa.set(ip, marcas);
+            else mapa.delete(ip);
+            return false;
+        }
+        if (!mapa.has(ip)) {
+            this._acotarMapa(mapa);
+        }
+        marcas.push(ahoraMs);
+        mapa.set(ip, marcas);
+        listaGlobal.push(ahoraMs);
         return true;
     }
 
     permitirHandshake(ip, ahoraMs = Date.now()) {
-        if (!this._consumirGlobal(this.handshakesGlobales, this.maxHandshakesGlobales, this.ventanaHandshakeGlobalMs, ahoraMs)) {
-            return false;
-        }
-        return this._consumirVentana(this.handshakes, ip, this.maxHandshakesPorIp, this.ventanaHandshakeMs, ahoraMs);
+        return this._consumirPorIpYGlobal(
+            this.handshakes, ip, this.maxHandshakesPorIp, this.ventanaHandshakeMs,
+            this.handshakesGlobales, this.maxHandshakesGlobales, this.ventanaHandshakeGlobalMs,
+            ahoraMs
+        );
     }
 
     intentarConectar(ip) {
@@ -331,42 +357,26 @@ class ControladorIp {
         }
     }
 
-    _consumirVentana(mapa, ip, maximo, ventanaMs, ahoraMs) {
-        if (mapa.size > 500) {
-            this.limpiar(ahoraMs);
-        }
-        if (!mapa.has(ip)) {
-            this._acotarMapa(mapa);
-        }
-        const marcas = (mapa.get(ip) || []).filter((t) => ahoraMs - t < ventanaMs);
-        if (marcas.length >= maximo) {
-            mapa.set(ip, marcas);
-            return false;
-        }
-        marcas.push(ahoraMs);
-        mapa.set(ip, marcas);
-        return true;
-    }
-
     permitirRecuperacion(ip, ahoraMs = Date.now()) {
         const fallo = this.fallosRecup.get(ip);
         if (fallo && ahoraMs < fallo.bloqueoHasta) {
             return false;
         }
-        if (!this._consumirGlobal(this.recupGlobales, this.maxRecupGlobales, this.ventanaRecupGlobalMs, ahoraMs)) {
-            return false;
-        }
-        return this._consumirVentana(this.recuperaciones, ip, this.maxIntentosRecup, this.ventanaRecupMs, ahoraMs);
+        return this._consumirPorIpYGlobal(
+            this.recuperaciones, ip, this.maxIntentosRecup, this.ventanaRecupMs,
+            this.recupGlobales, this.maxRecupGlobales, this.ventanaRecupGlobalMs,
+            ahoraMs
+        );
     }
 
-    /** Retroceso exponencial tras codigos de recuperacion erroneos para frenar fuerza bruta. */
+    /** Retroceso exponencial tras códigos de recuperación erróneos para frenar fuerza bruta. */
     registrarFalloRecuperacion(ip, ahoraMs = Date.now()) {
         if (!this.fallosRecup.has(ip)) {
             this._acotarMapa(this.fallosRecup);
         }
         const prev = this.fallosRecup.get(ip);
-        const cuenta = (prev && ahoraMs - prev.ultimoMs < this.ventanaRecupMs) ? prev.cuenta + 1 : 1;
-        // A partir del 2do fallo consecutivo aplica espera exponencial (2s, 4s, 8s... hasta 15 min)
+        const cuenta = (prev && ahoraMs >= prev.ultimoMs && ahoraMs - prev.ultimoMs < this.ventanaRecupMs) ? prev.cuenta + 1 : 1;
+        // A partir del 2.º fallo consecutivo aplica espera exponencial (2s, 4s, 8s... hasta 15 min)
         let esperaMs = 0;
         if (cuenta >= this.maxIntentosRecup) {
             esperaMs = this.ventanaRecupMs;
@@ -386,33 +396,33 @@ class ControladorIp {
     }
 
     permitirCreacionCuenta(ip, ahoraMs = Date.now()) {
-        if (!this._consumirGlobal(this.creacionesGlobales, this.maxCreacionesGlobales, this.ventanaCreacionesMs, ahoraMs)) {
-            return false;
+        return this._consumirPorIpYGlobal(
+            this.creaciones, ip, this.maxCreaciones, this.ventanaCreacionesMs,
+            this.creacionesGlobales, this.maxCreacionesGlobales, this.ventanaCreacionesMs,
+            ahoraMs
+        );
+    }
+
+    _podarMapa(mapa, ventanaMs, ahoraMs) {
+        for (const [ip, marcas] of mapa.entries()) {
+            const vigentes = marcas.filter((t) => ahoraMs >= t && ahoraMs - t < ventanaMs);
+            if (vigentes.length === 0) mapa.delete(ip);
+            else mapa.set(ip, vigentes);
         }
-        return this._consumirVentana(this.creaciones, ip, this.maxCreaciones, this.ventanaCreacionesMs, ahoraMs);
     }
 
     limpiar(ahoraMs = Date.now()) {
-        for (const [ip, marcas] of this.recuperaciones.entries()) {
-            const vigentes = marcas.filter((t) => ahoraMs - t < this.ventanaRecupMs);
-            if (vigentes.length === 0) this.recuperaciones.delete(ip);
-            else this.recuperaciones.set(ip, vigentes);
-        }
-        for (const [ip, marcas] of this.creaciones.entries()) {
-            const vigentes = marcas.filter((t) => ahoraMs - t < this.ventanaCreacionesMs);
-            if (vigentes.length === 0) this.creaciones.delete(ip);
-            else this.creaciones.set(ip, vigentes);
-        }
-        for (const [ip, marcas] of this.handshakes.entries()) {
-            const vigentes = marcas.filter((t) => ahoraMs - t < this.ventanaHandshakeMs);
-            if (vigentes.length === 0) this.handshakes.delete(ip);
-            else this.handshakes.set(ip, vigentes);
-        }
+        this._podarMapa(this.recuperaciones, this.ventanaRecupMs, ahoraMs);
+        this._podarMapa(this.creaciones, this.ventanaCreacionesMs, ahoraMs);
+        this._podarMapa(this.handshakes, this.ventanaHandshakeMs, ahoraMs);
         for (const [ip, info] of this.fallosRecup.entries()) {
-            if (ahoraMs >= info.bloqueoHasta && ahoraMs - info.ultimoMs >= this.ventanaRecupMs) {
+            if (ahoraMs >= info.bloqueoHasta && (ahoraMs - info.ultimoMs >= this.ventanaRecupMs || ahoraMs < info.ultimoMs)) {
                 this.fallosRecup.delete(ip);
             }
         }
+        this._podarGlobal(this.handshakesGlobales, this.ventanaHandshakeGlobalMs, ahoraMs);
+        this._podarGlobal(this.creacionesGlobales, this.ventanaCreacionesMs, ahoraMs);
+        this._podarGlobal(this.recupGlobales, this.ventanaRecupGlobalMs, ahoraMs);
     }
 }
 

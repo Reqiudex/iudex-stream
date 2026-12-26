@@ -4,10 +4,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const {
+    MAX_NIVEL,
     MEJORAS,
     ESTILOS,
     ASPECTOS,
     ZONAS_LISTA,
+    LOGROS,
     MISIONES_PLANTILLAS,
     COFRE_DIARIO,
     xpParaSiguienteNivel,
@@ -36,10 +38,32 @@ const { sanearApodoAlmacenado } = require('./filtro');
 
 const VERSION_DATOS = 1;
 const INTERVALO_GUARDADO_MS = 5000;
+const INTERVALO_GUARDADO_URGENTE_MS = 1000;
 const MAX_CUENTAS_MEMORIA = 50000;
 const MAX_BYTES_ALMACEN = 64 * 1024 * 1024;
+const MAX_ENTERO_DATO = 1e12;
 const LOCK_OBSOLETO_MS = 30000;
+const LOCK_GRACIA_VACIO_MS = 2000;
+const MAX_RESPALDOS_CORRUPTOS = 3;
 const CACHE_RANKING_MS = 8000;
+
+function enteroSeguro(v, min = 0, max = MAX_ENTERO_DATO, defecto = min) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return defecto;
+    return Math.max(min, Math.min(max, Math.floor(n)));
+}
+
+function esClaveDiaValida(v) {
+    return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+}
+
+function esClaveSemanaValida(v) {
+    return typeof v === 'string' && /^\d{4}-W\d{2}$/.test(v);
+}
+
+function esHashHexValido(v) {
+    return typeof v === 'string' && /^[0-9a-f]{64}$/i.test(v);
+}
 
 function misionesDelDia(claveDia) {
     // Seleccion determinista de 3 misiones distintas para el dia de Bolivia.
@@ -74,6 +98,8 @@ for (const [cat, lista] of Object.entries(ASPECTOS)) {
     ASPECTOS_IDS_VALIDOS[cat] = new Set(lista.map((a) => a.id));
 }
 const ZONAS_IDS_VALIDAS = new Set(ZONAS_LISTA.map((z) => z.id));
+const LOGROS_IDS_VALIDOS = new Set(LOGROS.map((l) => l.id));
+const MISIONES_IDS_VALIDAS = new Set(MISIONES_PLANTILLAS.map((m) => m.id));
 
 function progresoDiarioVacio() {
     return {
@@ -86,6 +112,18 @@ function progresoDiarioVacio() {
         zonas: 0,
         combo3: 0,
         cristalesEspeciales: 0,
+        destellos: 0,
+        esquives: 0,
+    };
+}
+
+function diarioVacio(dia) {
+    return {
+        dia,
+        progreso: progresoDiarioVacio(),
+        reclamadas: [],
+        cofreReclamado: false,
+        zonasHoy: [],
     };
 }
 
@@ -109,7 +147,10 @@ function parsearArchivoSeguro(texto) {
     if (parsed.version !== VERSION_DATOS || !parsed.cuentas || typeof parsed.cuentas !== 'object' || Array.isArray(parsed.cuentas)) {
         return null;
     }
-    if (typeof parsed.checksum === 'string' && parsed.checksum.length > 0) {
+    if (Object.prototype.hasOwnProperty.call(parsed, 'checksum')) {
+        if (typeof parsed.checksum !== 'string' || parsed.checksum.length !== 64) {
+            return null;
+        }
         const esperado = calcularChecksumDatos(parsed.version, parsed.siguienteId, parsed.cuentas);
         if (!compararHashSeguro(parsed.checksum, esperado)) {
             return null;
@@ -142,6 +183,26 @@ function sincronizarDirectorio(carpeta) {
     }
 }
 
+function escribirAtomico(destino, texto, antesDeRenombrar = null) {
+    const temporal = `${destino}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+    let fd = null;
+    try {
+        fd = fs.openSync(temporal, 'w', 0o640);
+        fs.writeFileSync(fd, texto, 'utf8');
+        fs.fsyncSync(fd);
+        fs.closeSync(fd);
+        fd = null;
+        if (antesDeRenombrar) antesDeRenombrar();
+        fs.renameSync(temporal, destino);
+    } catch (err) {
+        if (fd !== null) {
+            try { fs.closeSync(fd); } catch { /* ignore */ }
+        }
+        try { fs.unlinkSync(temporal); } catch { /* ignore */ }
+        throw err;
+    }
+}
+
 class AlmacenJuego {
     constructor(opciones = {}) {
         this.carpeta = rutaDatos(opciones.carpeta);
@@ -154,10 +215,13 @@ class AlmacenJuego {
         this.porTokenHash = new Map();
         this.porRecupHash = new Map();
         this.sucio = false;
+        this.urgenteGuardar = false;
         this.ultimoGuardadoMs = 0;
+        this.ultimoIntentoGuardadoMs = 0;
         this.cargadoOk = false;
         this.guardando = false;
         this.pendienteGuardar = false;
+        this._lockTokenActual = '';
         this._cacheRanking = null;
     }
 
@@ -177,56 +241,113 @@ class AlmacenJuego {
     _limpiarTemporalesHuerfanos() {
         try {
             const entradas = fs.readdirSync(this.carpeta);
+            const ahora = Date.now();
             for (const nombre of entradas) {
-                if ((nombre.startsWith('juego.json.') || nombre.startsWith('juego.json.bak.')) && nombre.endsWith('.tmp')) {
-                    try {
-                        fs.unlinkSync(path.join(this.carpeta, nombre));
-                    } catch {
-                        // Mejor esfuerzo.
+                if (!((nombre.startsWith('juego.json.') || nombre.startsWith('juego.json.bak.')) && nombre.endsWith('.tmp'))) {
+                    continue;
+                }
+                const ruta = path.join(this.carpeta, nombre);
+                try {
+                    const m = /^juego\.json(?:\.bak)?\.(\d+)\.[0-9a-f]+\.tmp$/i.exec(nombre);
+                    const pid = m ? Number.parseInt(m[1], 10) : NaN;
+                    const stat = fs.statSync(ruta);
+                    const esNuestro = pid === process.pid;
+                    const huerfano = !Number.isInteger(pid) || !procesoVivo(pid) || (ahora - stat.mtimeMs > LOCK_OBSOLETO_MS);
+                    if (esNuestro || huerfano) {
+                        fs.unlinkSync(ruta);
                     }
+                } catch {
+                    // Mejor esfuerzo.
                 }
             }
         } catch {
-            // La carpeta aun puede no existir.
+            // La carpeta aún puede no existir.
+        }
+    }
+
+    /** Aparta un archivo corrupto sin destruirlo cuando tampoco existe un respaldo válido. */
+    _cuarentenarArchivoCorrupto() {
+        try {
+            const stat = fs.statSync(this.archivo);
+            if (!stat.isFile()) return;
+            const destino = `${this.archivo}.corrupto.${Date.now()}`;
+            fs.renameSync(this.archivo, destino);
+            // Acotar el número de copias en cuarentena para no llenar el disco
+            const corruptos = fs.readdirSync(this.carpeta)
+                .filter((n) => n.startsWith('juego.json.corrupto.'))
+                .sort();
+            while (corruptos.length > MAX_RESPALDOS_CORRUPTOS) {
+                const viejo = corruptos.shift();
+                if (viejo) {
+                    try { fs.unlinkSync(path.join(this.carpeta, viejo)); } catch { /* ignore */ }
+                }
+            }
+        } catch {
+            // Si no se puede mover (ej. permisos), no bloqueamos el arranque.
         }
     }
 
     cargar() {
         this._limpiarTemporalesHuerfanos();
-        const datos = this._leerYValidarArchivo(this.archivo) || this._leerYValidarArchivo(this.respaldo);
+        const datosPrincipal = this._leerYValidarArchivo(this.archivo);
+        const datosRespaldo = datosPrincipal ? null : this._leerYValidarArchivo(this.respaldo);
+        const datos = datosPrincipal || datosRespaldo;
+
         this.cuentas.clear();
         this.porTokenHash.clear();
         this.porRecupHash.clear();
         this.siguienteId = 1;
         this._cacheRanking = null;
+        this.sucio = false;
+        this.urgenteGuardar = false;
         this.cargadoOk = true;
 
-        if (!datos) return false;
+        if (!datos) {
+            if (fs.existsSync(this.archivo)) {
+                this._cuarentenarArchivoCorrupto();
+            }
+            return false;
+        }
 
-        this.siguienteId = Math.max(1, Number(datos.siguienteId) || 1);
+        if (!datosPrincipal && datosRespaldo) {
+            // Se restauró desde juego.json.bak: reescribir juego.json lo antes posible.
+            this.sucio = true;
+            this.urgenteGuardar = true;
+        }
+
+        const sigRaw = Number(datos.siguienteId);
+        this.siguienteId = (Number.isSafeInteger(sigRaw) && sigRaw >= 1 && sigRaw <= MAX_ENTERO_DATO) ? sigRaw : 1;
         for (const clave of Object.keys(datos.cuentas)) {
             const cuenta = datos.cuentas[clave];
-            if (!cuenta || typeof cuenta !== 'object' || !cuenta.id || !cuenta.tokenHash) continue;
+            if (!cuenta || typeof cuenta !== 'object' || !cuenta.id || !esHashHexValido(cuenta.tokenHash)) continue;
             const saneada = this._sanearCuenta(cuenta);
             if (!Number.isSafeInteger(saneada.id) || saneada.id < 1) continue;
+            if (this.cuentas.has(saneada.id) || this.porTokenHash.has(saneada.tokenHash)) continue;
+            if (saneada.recupHash && this.porRecupHash.has(saneada.recupHash)) {
+                saneada.recupHash = '';
+            }
             this.cuentas.set(saneada.id, saneada);
             this.porTokenHash.set(saneada.tokenHash, saneada.id);
             if (saneada.recupHash) {
                 this.porRecupHash.set(saneada.recupHash, saneada.id);
             }
-            if (saneada.id >= this.siguienteId) {
+            if (saneada.id >= this.siguienteId && saneada.id < Number.MAX_SAFE_INTEGER) {
                 this.siguienteId = saneada.id + 1;
             }
+        }
+        if (this.cuentas.size > this.maxCuentas) {
+            this._podarInactivasSiExceso(Date.now());
         }
         return true;
     }
 
     _sanearCuenta(c) {
+        const ahora = Date.now();
         const mejoras = mejorasIniciales();
         if (c.mejoras && typeof c.mejoras === 'object') {
             for (const [id, def] of Object.entries(MEJORAS)) {
                 if (Object.prototype.hasOwnProperty.call(c.mejoras, id)) {
-                    mejoras[id] = Math.max(0, Math.min(def.maxNivel, Math.floor(Number(c.mejoras[id]) || 0)));
+                    mejoras[id] = enteroSeguro(c.mejoras[id], 0, def.maxNivel, 0);
                 }
             }
         }
@@ -253,59 +374,67 @@ class AlmacenJuego {
         if (c.diario && c.diario.progreso && typeof c.diario.progreso === 'object') {
             for (const clave of Object.keys(progresoSaneado)) {
                 if (Object.prototype.hasOwnProperty.call(c.diario.progreso, clave)) {
-                    progresoSaneado[clave] = Math.max(0, Math.floor(Number(c.diario.progreso[clave]) || 0));
+                    progresoSaneado[clave] = enteroSeguro(c.diario.progreso[clave], 0, MAX_ENTERO_DATO, 0);
                 }
             }
         }
+        const rachaActual = enteroSeguro(c.racha?.actual, 1, 100000, 1);
+        const rachaMejor = Math.max(rachaActual, enteroSeguro(c.racha?.mejor, 1, 100000, 1));
         const cuentaSaneada = {
-            id: Math.floor(Number(c.id)),
+            id: enteroSeguro(c.id, 0, Number.MAX_SAFE_INTEGER, 0),
             apodo: sanearApodoAlmacenado(c.apodo),
-            tokenHash: String(c.tokenHash),
-            recupHash: c.recupHash ? String(c.recupHash) : '',
-            nivel: Math.max(1, Math.floor(Number(c.nivel) || 1)),
-            xp: Math.max(0, Math.floor(Number(c.xp) || 0)),
-            xpTotal: Math.max(0, Math.floor(Number(c.xpTotal) || 0)),
-            chispas: Math.max(0, Math.floor(Number(c.chispas) || 0)),
+            tokenHash: esHashHexValido(c.tokenHash) ? c.tokenHash.toLowerCase() : '',
+            recupHash: esHashHexValido(c.recupHash) ? c.recupHash.toLowerCase() : '',
+            nivel: enteroSeguro(c.nivel, 1, MAX_NIVEL, 1),
+            xp: enteroSeguro(c.xp, 0, MAX_ENTERO_DATO, 0),
+            xpTotal: enteroSeguro(c.xpTotal, 0, MAX_ENTERO_DATO, 0),
+            chispas: enteroSeguro(c.chispas, 0, MAX_ENTERO_DATO, 0),
             estilo,
             mejoras,
             equipado,
             desbloqueados,
             stats: {
-                cristales: Math.max(0, Math.floor(Number(c.stats?.cristales) || 0)),
-                monstruos: Math.max(0, Math.floor(Number(c.stats?.monstruos) || 0)),
-                prismas: Math.max(0, Math.floor(Number(c.stats?.prismas) || 0)),
-                jefes: Math.max(0, Math.floor(Number(c.stats?.jefes) || 0)),
-                jefesDorados: Math.max(0, Math.floor(Number(c.stats?.jefesDorados) || 0)),
-                curaciones: Math.max(0, Math.floor(Number(c.stats?.curaciones) || 0)),
-                killsEquipo: Math.max(0, Math.floor(Number(c.stats?.killsEquipo) || 0)),
-                mejorCombo: Math.max(0, Math.floor(Number(c.stats?.mejorCombo) || 0)),
-                destellos: Math.max(0, Math.floor(Number(c.stats?.destellos) || 0)),
-                cofresDiarios: Math.max(0, Math.floor(Number(c.stats?.cofresDiarios) || 0)),
+                cristales: enteroSeguro(c.stats?.cristales, 0, MAX_ENTERO_DATO, 0),
+                monstruos: enteroSeguro(c.stats?.monstruos, 0, MAX_ENTERO_DATO, 0),
+                prismas: enteroSeguro(c.stats?.prismas, 0, MAX_ENTERO_DATO, 0),
+                jefes: enteroSeguro(c.stats?.jefes, 0, MAX_ENTERO_DATO, 0),
+                jefesDorados: enteroSeguro(c.stats?.jefesDorados, 0, MAX_ENTERO_DATO, 0),
+                curaciones: enteroSeguro(c.stats?.curaciones, 0, MAX_ENTERO_DATO, 0),
+                killsEquipo: enteroSeguro(c.stats?.killsEquipo, 0, MAX_ENTERO_DATO, 0),
+                mejorCombo: enteroSeguro(c.stats?.mejorCombo, 0, MAX_ENTERO_DATO, 0),
+                destellos: enteroSeguro(c.stats?.destellos, 0, MAX_ENTERO_DATO, 0),
+                cofresDiarios: enteroSeguro(c.stats?.cofresDiarios, 0, MAX_ENTERO_DATO, 0),
+                esquives: enteroSeguro(c.stats?.esquives, 0, MAX_ENTERO_DATO, 0),
+                saludosEquipo: enteroSeguro(c.stats?.saludosEquipo, 0, MAX_ENTERO_DATO, 0),
                 zonasVistas: Array.isArray(c.stats?.zonasVistas)
                     ? [...new Set(c.stats.zonasVistas.filter((z) => typeof z === 'string' && ZONAS_IDS_VALIDAS.has(z)))]
                     : [],
             },
-            logros: Array.isArray(c.logros) ? [...new Set(c.logros.filter((x) => typeof x === 'string'))] : [],
+            logros: Array.isArray(c.logros)
+                ? [...new Set(c.logros.filter((x) => typeof x === 'string' && LOGROS_IDS_VALIDOS.has(x)))]
+                : [],
             racha: {
-                actual: Math.max(1, Math.floor(Number(c.racha?.actual) || 1)),
-                mejor: Math.max(1, Math.floor(Number(c.racha?.mejor) || 1)),
-                ultimoDia: String(c.racha?.ultimoDia || ''),
+                actual: rachaActual,
+                mejor: rachaMejor,
+                ultimoDia: esClaveDiaValida(c.racha?.ultimoDia) ? c.racha.ultimoDia : '',
             },
             diario: {
-                dia: String(c.diario?.dia || ''),
+                dia: esClaveDiaValida(c.diario?.dia) ? c.diario.dia : '',
                 progreso: progresoSaneado,
-                reclamadas: Array.isArray(c.diario?.reclamadas) ? [...new Set(c.diario.reclamadas.filter((x) => typeof x === 'string'))] : [],
+                reclamadas: Array.isArray(c.diario?.reclamadas)
+                    ? [...new Set(c.diario.reclamadas.filter((x) => typeof x === 'string' && MISIONES_IDS_VALIDAS.has(x)))]
+                    : [],
                 cofreReclamado: Boolean(c.diario?.cofreReclamado),
                 zonasHoy: Array.isArray(c.diario?.zonasHoy)
                     ? [...new Set(c.diario.zonasHoy.filter((z) => typeof z === 'string' && ZONAS_IDS_VALIDAS.has(z)))]
                     : [],
             },
             semanal: {
-                semana: String(c.semanal?.semana || ''),
-                xp: Math.max(0, Math.floor(Number(c.semanal?.xp) || 0)),
+                semana: esClaveSemanaValida(c.semanal?.semana) ? c.semanal.semana : '',
+                xp: enteroSeguro(c.semanal?.xp, 0, MAX_ENTERO_DATO, 0),
             },
-            creadoEn: Number(c.creadoEn) || Date.now(),
-            ultimoEn: Number(c.ultimoEn) || Date.now(),
+            creadoEn: enteroSeguro(c.creadoEn, 0, 8.64e15, ahora),
+            ultimoEn: enteroSeguro(c.ultimoEn, 0, 8.64e15, ahora),
         };
         sincronizarDesbloqueosProgreso(cuentaSaneada, true);
         return cuentaSaneada;
@@ -315,9 +444,17 @@ class AlmacenJuego {
         this.sucio = true;
     }
 
+    marcarUrgente() {
+        this.sucio = true;
+        this.urgenteGuardar = true;
+    }
+
     guardarSiSucio(ahoraMs = Date.now()) {
         if (!this.sucio) return false;
-        if (ahoraMs - this.ultimoGuardadoMs < INTERVALO_GUARDADO_MS) return false;
+        const intervalo = this.urgenteGuardar ? INTERVALO_GUARDADO_URGENTE_MS : INTERVALO_GUARDADO_MS;
+        const referencia = Math.max(this.ultimoGuardadoMs, this.ultimoIntentoGuardadoMs);
+        if (ahoraMs >= referencia && ahoraMs - referencia < intervalo) return false;
+        this.ultimoIntentoGuardadoMs = ahoraMs;
         return this.guardarAhora(ahoraMs);
     }
 
@@ -325,23 +462,30 @@ class AlmacenJuego {
         fs.mkdirSync(this.carpeta, { recursive: true });
         for (let intento = 0; intento < 2; intento++) {
             try {
+                const tokenLock = `${process.pid}:${ahoraMs}:${crypto.randomBytes(6).toString('hex')}`;
                 const fd = fs.openSync(this.archivoLock, 'wx', 0o640);
                 try {
-                    fs.writeFileSync(fd, `${process.pid}:${ahoraMs}\n`, 'utf8');
+                    fs.writeFileSync(fd, `${tokenLock}\n`, 'utf8');
                 } finally {
                     fs.closeSync(fd);
                 }
+                this._lockTokenActual = tokenLock;
                 return true;
             } catch (err) {
                 if (!err || err.code !== 'EEXIST') throw err;
-                // Comprobar si el lock es huerfano (proceso caido o caducado)
+                // Comprobar si el lock es huérfano (proceso caído o caducado) sin romper uno recién abierto
                 let obsoleto = false;
                 try {
                     const stat = fs.statSync(this.archivoLock);
+                    const edadMs = Date.now() - stat.mtimeMs;
                     const contenido = fs.readFileSync(this.archivoLock, 'utf8').trim();
-                    const pid = Number.parseInt(contenido.split(':')[0], 10);
-                    if (Date.now() - stat.mtimeMs > LOCK_OBSOLETO_MS || !procesoVivo(pid)) {
-                        obsoleto = true;
+                    if (contenido === '') {
+                        obsoleto = edadMs > LOCK_GRACIA_VACIO_MS;
+                    } else {
+                        const pid = Number.parseInt(contenido.split(':')[0], 10);
+                        if (edadMs > LOCK_OBSOLETO_MS || !procesoVivo(pid)) {
+                            obsoleto = true;
+                        }
                     }
                 } catch {
                     obsoleto = true;
@@ -357,38 +501,40 @@ class AlmacenJuego {
     }
 
     _liberarLock() {
+        const esperado = this._lockTokenActual;
+        this._lockTokenActual = '';
+        if (!esperado) return;
         try {
-            fs.unlinkSync(this.archivoLock);
+            const actual = fs.readFileSync(this.archivoLock, 'utf8').trim();
+            if (actual === esperado) {
+                fs.unlinkSync(this.archivoLock);
+            }
         } catch {
-            // Ya fue liberado.
+            // Ya fue liberado o reemplazado tras caducar.
         }
     }
 
     _rotarRespaldoAtomico() {
-        if (!fs.existsSync(this.archivo)) return;
-        // Solo rotamos a .bak si el archivo actual es valido, para no machacar un buen respaldo
-        if (!this._leerYValidarArchivo(this.archivo)) return;
-        const tmpBak = `${this.respaldo}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
-        let fd = null;
+        // Una sola lectura atómica: evita TOCTOU y doble lectura en disco, y nunca pisa un buen .bak con datos rotos
+        let texto = null;
         try {
-            const contenido = fs.readFileSync(this.archivo);
-            fd = fs.openSync(tmpBak, 'w', 0o640);
-            fs.writeFileSync(fd, contenido);
-            fs.fsyncSync(fd);
-            fs.closeSync(fd);
-            fd = null;
-            fs.renameSync(tmpBak, this.respaldo);
+            const stat = fs.statSync(this.archivo);
+            if (!stat.isFile() || stat.size === 0 || stat.size > MAX_BYTES_ALMACEN) return;
+            texto = fs.readFileSync(this.archivo, 'utf8');
+            if (!parsearArchivoSeguro(texto)) return;
         } catch {
-            if (fd !== null) {
-                try { fs.closeSync(fd); } catch { /* ignore */ }
-            }
-            try { fs.unlinkSync(tmpBak); } catch { /* ignore */ }
+            return;
+        }
+        try {
+            escribirAtomico(this.respaldo, texto);
+        } catch {
+            // Mejor esfuerzo al rotar el respaldo.
         }
     }
 
     /**
-     * Escritura atomica con lockfile contra carreras, checksum SHA-256,
-     * respaldo atomico y fsync de archivo + directorio para resistir reinicios bruscos.
+     * Escritura atómica con lockfile contra carreras, checksum SHA-256,
+     * respaldo atómico y fsync de archivo + directorio para resistir reinicios bruscos.
      */
     guardarAhora(ahoraMs = Date.now()) {
         // Evitar sobreescribir un archivo existente con un almacen vacio si nunca se cargo
@@ -411,34 +557,20 @@ class AlmacenJuego {
 
                 const cuentasObj = Object.fromEntries(this.cuentas.entries());
                 const checksum = calcularChecksumDatos(VERSION_DATOS, this.siguienteId, cuentasObj);
-                const objeto = {
+                const texto = JSON.stringify({
                     version: VERSION_DATOS,
                     checksum,
                     guardadoEn: ahoraMs,
                     siguienteId: this.siguienteId,
                     cuentas: cuentasObj,
-                };
-                const texto = JSON.stringify(objeto);
-                const temporal = `${this.archivo}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
-                let fd = null;
+                });
                 try {
-                    fd = fs.openSync(temporal, 'w', 0o640);
-                    fs.writeFileSync(fd, texto, 'utf8');
-                    fs.fsyncSync(fd);
-                    fs.closeSync(fd);
-                    fd = null;
-
-                    this._rotarRespaldoAtomico();
-                    fs.renameSync(temporal, this.archivo);
+                    escribirAtomico(this.archivo, texto, () => this._rotarRespaldoAtomico());
                     sincronizarDirectorio(this.carpeta);
                     this.sucio = false;
+                    this.urgenteGuardar = false;
                     this.ultimoGuardadoMs = ahoraMs;
-                } catch (err) {
-                    if (fd !== null) {
-                        try { fs.closeSync(fd); } catch { /* ignore */ }
-                    }
-                    try { fs.unlinkSync(temporal); } catch { /* ignore */ }
-                    throw err;
+                    this.ultimoIntentoGuardadoMs = ahoraMs;
                 } finally {
                     this._liberarLock();
                     lockAdquirido = false;
@@ -455,6 +587,7 @@ class AlmacenJuego {
         this.cuentas.delete(cuenta.id);
         this.porTokenHash.delete(cuenta.tokenHash);
         if (cuenta.recupHash) this.porRecupHash.delete(cuenta.recupHash);
+        this._cacheRanking = null;
     }
 
     /** Poda por niveles para acotar estrictamente memoria y tamano en disco. */
@@ -494,13 +627,24 @@ class AlmacenJuego {
         this._cacheRanking = null;
     }
 
+    _generarCodigoUnico() {
+        for (let i = 0; i < 8; i++) {
+            const codigo = generarCodigoRecuperacion();
+            const hash = hashSecreto(codigo);
+            if (!this.porRecupHash.has(hash)) {
+                return { codigo, hash };
+            }
+        }
+        const codigo = generarCodigoRecuperacion();
+        return { codigo, hash: hashSecreto(codigo) };
+    }
+
     crearCuenta(apodo, ahoraMs = Date.now(), idsProtegidos = null) {
         this._podarInactivasSiExceso(ahoraMs, idsProtegidos);
         const id = this.siguienteId++;
         const token = generarToken();
-        const codigoRecuperacion = generarCodigoRecuperacion();
+        const { codigo: codigoRecuperacion, hash: recupHash } = this._generarCodigoUnico();
         const tokenHash = hashSecreto(token);
-        const recupHash = hashSecreto(codigoRecuperacion);
         const hoy = claveDiaBolivia(ahoraMs);
         const semana = claveSemanaBolivia(ahoraMs);
 
@@ -515,7 +659,7 @@ class AlmacenJuego {
             chispas: 20, // pequeno empujon inicial
             estilo: null,
             racha: { actual: 1, mejor: 1, ultimoDia: hoy },
-            diario: { dia: hoy, progreso: progresoDiarioVacio(), reclamadas: [], cofreReclamado: false },
+            diario: diarioVacio(hoy),
             semanal: { semana, xp: 0 },
             creadoEn: ahoraMs,
             ultimoEn: ahoraMs,
@@ -573,11 +717,21 @@ class AlmacenJuego {
         if (cuenta.recupHash) {
             this.porRecupHash.delete(cuenta.recupHash);
         }
-        const nuevoCodigo = generarCodigoRecuperacion();
-        cuenta.recupHash = hashSecreto(nuevoCodigo);
+        const { codigo: nuevoCodigo, hash: nuevoHash } = this._generarCodigoUnico();
+        cuenta.recupHash = nuevoHash;
         this.porRecupHash.set(cuenta.recupHash, cuenta.id);
         this.marcarSucio();
         return nuevoCodigo;
+    }
+
+    restaurarRecupHash(cuenta, recupHashAnterior) {
+        if (cuenta.recupHash) {
+            this.porRecupHash.delete(cuenta.recupHash);
+        }
+        cuenta.recupHash = esHashHexValido(recupHashAnterior) ? recupHashAnterior.toLowerCase() : '';
+        if (cuenta.recupHash) {
+            this.porRecupHash.set(cuenta.recupHash, cuenta.id);
+        }
     }
 
     actualizarDiaYSemana(cuenta, ahoraMs = Date.now()) {
@@ -614,9 +768,13 @@ class AlmacenJuego {
                 cuenta.xp += bonoRachaXp;
                 cuenta.xpTotal += bonoRachaXp;
                 cuenta.semanal.xp += bonoRachaXp;
-                while (cuenta.xp >= xpParaSiguienteNivel(cuenta.nivel)) {
-                    cuenta.xp -= xpParaSiguienteNivel(cuenta.nivel);
+                let subidas = 0;
+                while (cuenta.nivel < MAX_NIVEL && subidas < 100) {
+                    const req = xpParaSiguienteNivel(cuenta.nivel);
+                    if (!Number.isFinite(cuenta.xp) || cuenta.xp < req) break;
+                    cuenta.xp -= req;
                     cuenta.nivel += 1;
+                    subidas += 1;
                     cuenta.chispas += recompensaNivelChispas(cuenta.nivel);
                 }
                 sincronizarDesbloqueosProgreso(cuenta, false);
@@ -635,13 +793,7 @@ class AlmacenJuego {
         }
 
         if (cuenta.diario.dia !== hoy) {
-            cuenta.diario = {
-                dia: hoy,
-                progreso: progresoDiarioVacio(),
-                reclamadas: [],
-                cofreReclamado: false,
-                zonasHoy: [],
-            };
+            cuenta.diario = diarioVacio(hoy);
             this.marcarSucio();
         }
 
@@ -747,6 +899,7 @@ class AlmacenJuego {
             stats: {
                 ...cuenta.stats,
                 zonasVistas: [...(cuenta.stats.zonasVistas || [])],
+                zonasHoy: [...(cuenta.diario.zonasHoy || [])],
                 zonasExploradas: (cuenta.stats.zonasVistas || []).length,
             },
             logros: [...cuenta.logros],

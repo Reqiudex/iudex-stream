@@ -65,9 +65,9 @@
         }, 2800);
     }
 
-    // --- Compartir pagina y directo (Web Share API con copia como respaldo) ---
+    // --- Compartir pagina y directo (Web Share API con copia compatible con iOS/TikTok WebView) ---
     async function copiarTexto(texto) {
-        if (navigator.clipboard && window.isSecureContext) {
+        if (typeof navigator !== 'undefined' && navigator.clipboard && window.isSecureContext) {
             try {
                 await navigator.clipboard.writeText(texto);
                 return true;
@@ -75,66 +75,89 @@
                 // Intenta respaldo clasico abajo.
             }
         }
+        let aux = null;
         try {
-            const aux = document.createElement('textarea');
+            aux = document.createElement('textarea');
             aux.value = texto;
             aux.setAttribute('readonly', '');
             aux.style.position = 'fixed';
-            aux.style.top = '-9999px';
+            aux.style.top = '0';
+            aux.style.left = '0';
+            aux.style.width = '1px';
+            aux.style.height = '1px';
             aux.style.opacity = '0';
+            aux.style.fontSize = '16px';
+            aux.style.pointerEvents = 'none';
             document.body.append(aux);
+            try {
+                if (typeof aux.focus === 'function') aux.focus({ preventScroll: true });
+            } catch {
+                aux.focus();
+            }
             aux.select();
-            const ok = document.execCommand('copy');
-            aux.remove();
-            return ok;
+            if (typeof aux.setSelectionRange === 'function') {
+                aux.setSelectionRange(0, aux.value.length);
+            }
+            return Boolean(document.execCommand('copy'));
         } catch {
             return false;
+        } finally {
+            if (aux && typeof aux.remove === 'function') aux.remove();
         }
     }
+
+    window.iudexCopiarTexto = copiarTexto;
 
     function obtenerTemaActual() {
         const el = document.getElementById('temaEnVivo') || document.getElementById('heroTemaHoy');
         return (el && el.textContent ? el.textContent.trim() : '') || 'Directo con la comunidad';
     }
 
+    let compartiendo = false;
     async function compartir(tipo, disparador) {
-        const esDirecto = tipo === 'directo';
-        const urlPagina = window.location.protocol.startsWith('http')
-            ? window.location.href.split('#')[0]
-            : 'https://iudexweb.cerice360.com';
+        if (compartiendo) return;
+        compartiendo = true;
+        try {
+            const esDirecto = tipo === 'directo';
+            const urlPagina = window.location.protocol.startsWith('http')
+                ? window.location.href.split('#')[0]
+                : 'https://iudexweb.cerice360.com';
 
-        const carga = esDirecto
-            ? {
-                title: '¡Iudex está EN VIVO en TikTok!',
-                text: `Iudex está en directo ahora (${obtenerTemaActual()}). ¡Únete al stream!`,
-                url: URL_DIRECTO,
-            }
-            : {
-                title: 'Iudex Web Oficial (@reqiudex)',
-                text: 'Agenda de directos, Valle Chispa y redes oficiales de Iudex.',
-                url: urlPagina,
-            };
+            const carga = esDirecto
+                ? {
+                    title: '¡Iudex está EN VIVO en TikTok!',
+                    text: `Iudex está en directo ahora (${obtenerTemaActual()}). ¡Únete al stream!`,
+                    url: URL_DIRECTO,
+                }
+                : {
+                    title: 'Iudex Web Oficial (@reqiudex)',
+                    text: 'Agenda de directos, Valle Chispa y redes oficiales de Iudex.',
+                    url: urlPagina,
+                };
 
-        if (typeof navigator.share === 'function') {
-            try {
-                await navigator.share(carga);
-                mostrarToast(esDirecto ? '¡Directo compartido!' : '¡Página compartida!');
-                return;
-            } catch (err) {
-                if (err && err.name === 'AbortError') return;
-                // Si el navegador rechaza share, cae a copia al portapapeles.
+            if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+                try {
+                    await navigator.share(carga);
+                    mostrarToast(esDirecto ? '¡Directo compartido!' : '¡Página compartida!');
+                    return;
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return;
+                    // Si el navegador rechaza share, cae a copia al portapapeles.
+                }
             }
-        }
 
-        const copiado = await copiarTexto(carga.url);
-        if (copiado) {
-            mostrarToast(esDirecto ? 'Enlace del directo copiado al portapapeles' : 'Enlace de la página copiado al portapapeles');
-            if (disparador) {
-                disparador.classList.add('confirmado');
-                setTimeout(() => disparador.classList.remove('confirmado'), 1600);
+            const copiado = await copiarTexto(carga.url);
+            if (copiado) {
+                mostrarToast(esDirecto ? 'Enlace del directo copiado al portapapeles' : 'Enlace de la página copiado al portapapeles');
+                if (disparador) {
+                    disparador.classList.add('confirmado');
+                    setTimeout(() => disparador.classList.remove('confirmado'), 1600);
+                }
+            } else {
+                mostrarToast(carga.url);
             }
-        } else {
-            mostrarToast(carga.url);
+        } finally {
+            compartiendo = false;
         }
     }
 
@@ -165,8 +188,6 @@
     const progresoAgendaEl = document.getElementById('progresoAgenda');
     const notaDirectoEl = document.getElementById('notaDirecto');
     const directoAcciones = document.getElementById('directoAcciones');
-    const btnDirectoReloj = document.getElementById('btnDirectoReloj');
-    const btnCompartirDirectoReloj = document.getElementById('btnCompartirDirectoReloj');
 
     const studioSyncChip = document.getElementById('studioSyncChip');
     const studioSyncTexto = document.getElementById('studioSyncTexto');
@@ -183,15 +204,22 @@
         return `${pad2(h)}:${pad2(m)}:${pad2(seg)}`;
     }
 
+    let ultimoDiaBo = '';
+
     function resaltarDiaBolivia(boDate) {
+        const claveDia = `${boDate.getUTCFullYear()}-${boDate.getUTCMonth()}-${boDate.getUTCDate()}`;
+        if (claveDia === ultimoDiaBo) return;
+        ultimoDiaBo = claveDia;
+
         const diaJs = boDate.getUTCDay(); // 0=domingo .. 6=sabado
         const indiceHoy = diaJs === 0 ? 6 : diaJs - 1; // lunes=0 .. domingo=6
 
         if (fechaBoliviaEl) {
             const nombreDia = DIAS_ES[diaJs] || '';
+            const diaCap = nombreDia ? nombreDia.charAt(0).toUpperCase() + nombreDia.slice(1) : '';
             const numDia = boDate.getUTCDate();
             const nombreMes = MESES_ES[boDate.getUTCMonth()] || '';
-            fechaBoliviaEl.textContent = `${nombreDia} ${numDia} de ${nombreMes}`;
+            fechaBoliviaEl.textContent = `${diaCap}, ${numDia} de ${nombreMes}`;
         }
 
         const filas = document.querySelectorAll('#scheduleBody tr');
@@ -232,11 +260,17 @@
         if (pildoraVivoHeader) pildoraVivoHeader.hidden = !enVivo;
         if (juegoBonoVivo) juegoBonoVivo.hidden = !enVivo;
         if (directoAcciones) directoAcciones.hidden = !enVivo;
-        if (btnDirectoReloj) btnDirectoReloj.hidden = !enVivo;
-        if (btnCompartirDirectoReloj) btnCompartirDirectoReloj.hidden = !enVivo;
         if (cabinaAccionesLive) cabinaAccionesLive.hidden = !enVivo;
         if (puntoEstadoHero) puntoEstadoHero.classList.toggle('es-vivo', enVivo);
         if (puntoEstadoReloj) puntoEstadoReloj.classList.toggle('es-vivo', enVivo);
+    }
+
+    const cacheReloj = Object.create(null);
+
+    function fijarTextoReloj(el, clave, valor) {
+        if (!el || cacheReloj[clave] === valor) return;
+        cacheReloj[clave] = valor;
+        el.textContent = valor;
     }
 
     function actualizarReloj() {
@@ -245,18 +279,19 @@
         const m = bo.getUTCMinutes();
         const s = bo.getUTCSeconds();
 
-        if (relojEl) {
-            relojEl.textContent = `${pad2(h)}:${pad2(m)}:${pad2(s)}`;
-        }
+        fijarTextoReloj(relojEl, 'hora', `${pad2(h)}:${pad2(m)}:${pad2(s)}`);
         resaltarDiaBolivia(bo);
 
         if (enVivo) {
-            if (textoEstadoHero) textoEstadoHero.textContent = 'EN VIVO ahora en TikTok';
-            if (subEstadoHero) subEstadoHero.textContent = 'Confirmado por Iudex Studio · XP ×2 en Valle Chispa';
-            if (textoEstadoReloj) textoEstadoReloj.textContent = 'EN VIVO ahora';
-            if (contadorEl) contadorEl.textContent = 'En directo';
-            if (progresoAgendaEl) progresoAgendaEl.style.width = '100%';
-            if (notaDirectoEl) notaDirectoEl.textContent = 'Iudex está transmitiendo en este momento.';
+            fijarTextoReloj(textoEstadoHero, 'tHero', 'En directo ahora en TikTok');
+            fijarTextoReloj(subEstadoHero, 'sHero', 'Confirmado por Studio · XP ×2 activo');
+            fijarTextoReloj(textoEstadoReloj, 'tReloj', 'EN VIVO ahora');
+            fijarTextoReloj(contadorEl, 'cont', 'En directo');
+            if (progresoAgendaEl && cacheReloj.pct !== '100%') {
+                cacheReloj.pct = '100%';
+                progresoAgendaEl.style.width = '100%';
+            }
+            fijarTextoReloj(notaDirectoEl, 'nota', 'Iudex está transmitiendo en este momento.');
             return;
         }
 
@@ -266,14 +301,18 @@
         const restantes = faltaHoy ? HORA_AGENDA_SEG - segHoy : (86400 - segHoy) + HORA_AGENDA_SEG;
         const cadena = formatearCuentaAtras(restantes);
         const cuando = faltaHoy ? 'hoy a las 21:00' : 'mañana a las 21:00';
-        const avancePct = Math.max(4, Math.min(99, Math.round(((86400 - restantes) / 86400) * 100)));
+        const cuandoCorto = faltaHoy ? 'hoy' : 'mañana';
+        const avancePct = `${Math.max(4, Math.min(99, Math.round(((86400 - restantes) / 86400) * 100)))}%`;
 
-        if (textoEstadoHero) textoEstadoHero.textContent = `Próximo directo programado (${cuando} BO)`;
-        if (subEstadoHero) subEstadoHero.textContent = `Faltan ${cadena} · Solo la agenda, aún fuera de directo`;
-        if (textoEstadoReloj) textoEstadoReloj.textContent = 'Fuera de directo';
-        if (contadorEl) contadorEl.textContent = cadena;
-        if (progresoAgendaEl) progresoAgendaEl.style.width = `${avancePct}%`;
-        if (notaDirectoEl) notaDirectoEl.textContent = `Cuenta atrás para el próximo horario de la agenda (${cuando}, hora de Bolivia).`;
+        fijarTextoReloj(textoEstadoHero, 'tHero', 'Fuera de directo');
+        fijarTextoReloj(subEstadoHero, 'sHero', `Agenda ${cuandoCorto}: faltan ${cadena}`);
+        fijarTextoReloj(textoEstadoReloj, 'tReloj', 'Fuera de directo');
+        fijarTextoReloj(contadorEl, 'cont', cadena);
+        if (progresoAgendaEl && cacheReloj.pct !== avancePct) {
+            cacheReloj.pct = avancePct;
+            progresoAgendaEl.style.width = avancePct;
+        }
+        fijarTextoReloj(notaDirectoEl, 'nota', `Cuenta atrás para el próximo horario de la agenda (${cuando}, hora de Bolivia).`);
     }
 
     window.addEventListener('iudex:studio', (ev) => {
@@ -291,7 +330,16 @@
     pintarEstadoLive();
     pintarEstadoStudio(enVivo);
     actualizarReloj();
-    setInterval(actualizarReloj, 1000);
+    setInterval(() => {
+        if (!document.hidden) actualizarReloj();
+    }, 1000);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) actualizarReloj();
+    });
+    window.addEventListener('pageshow', () => {
+        actualizarReloj();
+        pedirCalculoScroll();
+    });
 
     // --- Modal accesible de Donaciones (con foco atrapado) ---
     const modal = document.getElementById('donationModal');
@@ -304,18 +352,27 @@
             .filter((el) => !el.disabled && !el.hidden);
     }
 
+    function fijarScrollModal(abierto) {
+        if (raiz && raiz.classList) raiz.classList.toggle('modal-abierto', abierto);
+        if (document.body && document.body.classList) document.body.classList.toggle('modal-abierto', abierto);
+    }
+
     function abrirDonacion(origen) {
         if (!modal) return;
         focoAnterior = origen || document.activeElement;
         modal.hidden = false;
+        fijarScrollModal(true);
         if (btnCerrarDonacion) btnCerrarDonacion.focus();
     }
 
     function cerrarDonacion() {
         if (!modal || modal.hidden) return;
         modal.hidden = true;
-        if (focoAnterior && typeof focoAnterior.focus === 'function') {
-            focoAnterior.focus();
+        fijarScrollModal(false);
+        const devolver = focoAnterior;
+        focoAnterior = null;
+        if (devolver && devolver.isConnected !== false && typeof devolver.focus === 'function') {
+            devolver.focus();
         }
     }
 
@@ -358,6 +415,12 @@
             e.preventDefault();
             if (btnTema) btnTema.click();
         } else if (e.altKey && (e.key === 'd' || e.key === 'D')) {
+            const juegoEnFs = Boolean(
+                (document.body && document.body.classList && document.body.classList.contains('juego-expandido'))
+                || document.fullscreenElement
+                || document.webkitFullscreenElement
+            );
+            if (juegoEnFs) return;
             e.preventDefault();
             if (modal && modal.hidden) abrirDonacion();
             else cerrarDonacion();
@@ -368,6 +431,7 @@
     const enlacesEscritorio = [...document.querySelectorAll('.nav-escritorio a')];
     const enlacesMovil = [...document.querySelectorAll('.nav-movil-item')];
     const secciones = [...document.querySelectorAll('main section.seccion[id]')];
+    const barraSuperior = document.querySelector('.barra-superior');
     const barraProgreso = document.getElementById('progresoLectura');
     const btnVolverArriba = document.getElementById('btnVolverArriba');
 
@@ -375,26 +439,22 @@
     let destinoFijado = '';
     let fijadoHasta = 0;
 
+    function marcarEnlacesActivos(enlaces, objetivoId) {
+        enlaces.forEach((a) => {
+            const destino = (a.getAttribute('href') || '').replace('#', '');
+            const esActiva = destino === objetivoId;
+            a.classList.toggle('activo', esActiva);
+            if (esActiva) a.setAttribute('aria-current', 'location');
+            else a.removeAttribute('aria-current');
+        });
+    }
+
     function marcarActiva(id) {
         if (!id) return;
         activaActual = id;
-
-        enlacesEscritorio.forEach((a) => {
-            const destino = (a.getAttribute('href') || '').replace('#', '');
-            const esActiva = destino === id;
-            a.classList.toggle('activo', esActiva);
-            if (esActiva) a.setAttribute('aria-current', 'location');
-            else a.removeAttribute('aria-current');
-        });
-
+        marcarEnlacesActivos(enlacesEscritorio, id);
         const idMovil = id === 'contacto' ? 'apoyar' : id === 'galeria' ? 'comunidad' : id;
-        enlacesMovil.forEach((a) => {
-            const destino = (a.getAttribute('href') || '').replace('#', '');
-            const esActiva = destino === idMovil;
-            a.classList.toggle('activo', esActiva);
-            if (esActiva) a.setAttribute('aria-current', 'location');
-            else a.removeAttribute('aria-current');
-        });
+        marcarEnlacesActivos(enlacesMovil, idMovil);
     }
 
     [...enlacesEscritorio, ...enlacesMovil].forEach((a) => {
@@ -408,43 +468,62 @@
         });
     });
 
+    let ultimoConScroll = null;
+    let ultimoRatioScroll = '';
+    let ultimoVolverOculto = null;
+
     function calcularEstadoScroll() {
+        if (document.body && document.body.classList && document.body.classList.contains('juego-expandido')) {
+            return;
+        }
+        // Fase 1: todas las lecturas de geometría juntas para evitar reflows forzados.
         const y = window.scrollY || window.pageYOffset || 0;
-        const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        const altoVentana = window.innerHeight || 0;
+        const altoDoc = document.documentElement.scrollHeight || 0;
+        const maxScroll = Math.max(1, altoDoc - altoVentana);
+        const conScroll = y > 16;
+        const ratio = Math.max(0, Math.min(1, y / maxScroll)).toFixed(4);
+        const ocultarVolver = y < 420;
 
-        if (barraProgreso) {
-            const ratio = Math.max(0, Math.min(1, y / maxScroll));
-            barraProgreso.style.transform = `scaleX(${ratio.toFixed(4)})`;
-        }
-
-        if (btnVolverArriba) {
-            btnVolverArriba.hidden = y < 420;
-        }
-
+        let candidata = '';
         if (destinoFijado && Date.now() < fijadoHasta) {
-            return;
-        }
-        destinoFijado = '';
-
-        if (!secciones.length) return;
-
-        // Si llegamos al final del documento, marca la ultima seccion visible.
-        if (y + window.innerHeight >= document.documentElement.scrollHeight - 28) {
-            const ultima = secciones[secciones.length - 1];
-            if (ultima && ultima.id !== activaActual) marcarActiva(ultima.id);
-            return;
-        }
-
-        const corte = Math.max(116, Math.min(260, window.innerHeight * 0.28));
-        let candidata = secciones[0].id;
-        for (const sec of secciones) {
-            if (sec.hidden) continue;
-            const top = sec.getBoundingClientRect().top;
-            if (top <= corte) {
-                candidata = sec.id;
+            candidata = '';
+        } else {
+            destinoFijado = '';
+            if (secciones.length) {
+                if (y + altoVentana >= altoDoc - 28) {
+                    const ultima = secciones[secciones.length - 1];
+                    if (ultima) candidata = ultima.id;
+                } else {
+                    const corte = Math.max(116, Math.min(260, altoVentana * 0.28));
+                    candidata = secciones[0].id;
+                    for (const sec of secciones) {
+                        if (sec.hidden) continue;
+                        if (sec.getBoundingClientRect().top <= corte) {
+                            candidata = sec.id;
+                        }
+                    }
+                }
             }
         }
-        if (candidata !== activaActual) {
+
+        // Fase 2: escrituras mínimas al DOM solo cuando cambia el estado.
+        if (barraSuperior && conScroll !== ultimoConScroll) {
+            ultimoConScroll = conScroll;
+            barraSuperior.classList.toggle('con-scroll', conScroll);
+        }
+
+        if (barraProgreso && ratio !== ultimoRatioScroll) {
+            ultimoRatioScroll = ratio;
+            barraProgreso.style.transform = `scaleX(${ratio})`;
+        }
+
+        if (btnVolverArriba && ocultarVolver !== ultimoVolverOculto) {
+            ultimoVolverOculto = ocultarVolver;
+            btnVolverArriba.hidden = ocultarVolver;
+        }
+
+        if (candidata && candidata !== activaActual) {
             marcarActiva(candidata);
         }
     }
@@ -458,8 +537,16 @@
         });
     }
 
+    let timerOrientacionScroll = null;
     window.addEventListener('scroll', pedirCalculoScroll, { passive: true });
     window.addEventListener('resize', pedirCalculoScroll, { passive: true });
+    window.addEventListener('orientationchange', () => {
+        if (timerOrientacionScroll) clearTimeout(timerOrientacionScroll);
+        timerOrientacionScroll = setTimeout(() => {
+            timerOrientacionScroll = null;
+            pedirCalculoScroll();
+        }, 150);
+    }, { passive: true });
     marcarActiva('inicio');
     calcularEstadoScroll();
 
@@ -482,31 +569,40 @@
     });
 
     // --- Revelado progresivo de secciones ---
+    window.iudexRevelado = true;
     const revelables = [...document.querySelectorAll('.revelable')];
     if (revelables.length) {
         if (prefiereMenosMovimiento() || !('IntersectionObserver' in window)) {
             revelables.forEach((el) => el.classList.add('es-visible'));
         } else {
-            window.iudexRevelado = true;
-            const obsRevelar = new IntersectionObserver(
+            let pendientesRevelar = 0;
+            let obsRevelar = null;
+            obsRevelar = new IntersectionObserver(
                 (entradas, observer) => {
+                    const obs = observer || obsRevelar;
                     entradas.forEach((en) => {
-                        if (en.isIntersecting) {
+                        if (en.isIntersecting && en.target && !en.target.classList.contains('es-visible')) {
                             en.target.classList.add('es-visible');
-                            observer.unobserve(en.target);
+                            if (obs && typeof obs.unobserve === 'function') obs.unobserve(en.target);
+                            pendientesRevelar--;
+                            if (pendientesRevelar <= 0 && obs && typeof obs.disconnect === 'function') {
+                                obs.disconnect();
+                            }
                         }
                     });
                 },
-                { threshold: 0.06, rootMargin: '0px 0px -24px 0px' }
+                { threshold: 0.01, rootMargin: '0px 0px -16px 0px' }
             );
             revelables.forEach((el) => {
                 const rect = el.getBoundingClientRect();
                 if (rect.top < window.innerHeight * 0.95) {
                     el.classList.add('es-visible');
                 } else {
+                    pendientesRevelar++;
                     obsRevelar.observe(el);
                 }
             });
+            if (pendientesRevelar === 0) obsRevelar.disconnect();
         }
     }
 })();
